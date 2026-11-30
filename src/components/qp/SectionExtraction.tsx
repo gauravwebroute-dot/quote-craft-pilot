@@ -379,7 +379,7 @@ function PartDetailCard({
               <Eye className="size-3.5" /> View Drawing
             </Button>
           )}
-          <span className="text-sm font-bold tabular-nums text-primary bg-primary/10 px-3 py-1 rounded-md">
+          <span className="text-2xl font-bold tabular-nums text-primary bg-primary/10 px-3 py-1 rounded-md">
             Line Total: {formatMoney(lineTotal)} ({quantity} pcs)
           </span>
         </div>
@@ -1483,7 +1483,7 @@ export function SectionExtraction({
             <span className="font-medium text-sm">
               AI extraction and deterministic pricing complete.
             </span>
-            <span className="text-2xl font-bold text-primary">
+            <span className="text-xs font-semibold text-primary">
               Quote Total: {pricing ? formatMoney(pricing.quoteTotal) : "Calculating..."}
             </span>
           </AlertDescription>

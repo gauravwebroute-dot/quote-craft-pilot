@@ -249,7 +249,7 @@ export function calculatePartPrice(part, rateCard, overrides = {}, rateOverrides
     cerakoteWithMasking: fmtRate(coatRate + maskingRate),
     maskingExtra: fmtRate(maskingRate),
     mediaBlasting: "Included ($0.00/SI)",
-    chemFilm: `$${chemFilmRate.toFixed(2)}/SI`,
+    chemFilm: `$${(chemFilmRate * SQ_IN_PER_SQ_FT).toFixed(2)}/SF`,
     pricePerUnit: `$${pricePerUnit.toFixed(2)}`,
     totalLineItem: `$${totalLineItem.toFixed(2)}`,
   };

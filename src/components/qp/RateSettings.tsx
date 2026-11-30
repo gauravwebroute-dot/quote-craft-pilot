@@ -201,7 +201,7 @@ export function RateSettings({
               tone="dark"
               ariaLabel="Chem film rate"
               value={ov.chemFilm ?? defaults.chemFilm}
-              unit="SI"
+              unit="SF"
               modified={ov.chemFilm !== undefined}
               onCommit={setChem}
             />
