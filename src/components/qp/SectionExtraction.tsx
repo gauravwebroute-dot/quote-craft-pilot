@@ -38,7 +38,7 @@ import type { ExtractionResult, ExtractionPart } from "./SectionInput";
 import { downloadOdooCsv } from "@/lib/odooCsvExport";
 import { buildQuoteNotes } from "@/lib/quoteNotes";
 import { fmtRate, useRateDefaults, type RateUnit } from "@/lib/rates";
-import { oneDecimalText, sqFtText, sqInText, wholeText } from "@/lib/displayFormat";
+import { areaPairText, sqFtText, sqInText, wholeText } from "@/lib/displayFormat";
 import { RateInput } from "./RateInput";
 import {
   DEFAULT_BENT_FACTOR,
@@ -50,6 +50,7 @@ import { Input } from "@/components/ui/input";
 import { commitQuote } from "@/lib/quoteCommit";
 import {
   PricingModel,
+  PricingSourceTabs,
   PriceModelInfo,
   type PartPatch,
   type PartPricingSources,
@@ -252,6 +253,9 @@ interface PartDetailCardProps {
   onPatch?: ((patch: PartPatch) => void) | undefined;
   globalBentFactor?: number;
   rateUnit?: RateUnit;
+  sources?: PartPricingSources | undefined;
+  sourcesLoading?: boolean;
+  hasPurchaseOrder?: boolean;
 }
 
 function PartDetailCard({
@@ -266,6 +270,9 @@ function PartDetailCard({
   onPatch,
   globalBentFactor = DEFAULT_BENT_FACTOR,
   rateUnit = "SF",
+  sources,
+  sourcesLoading = false,
+  hasPurchaseOrder = false,
 }: PartDetailCardProps) {
   const rateDefaults = useRateDefaults();
   const [manualArea, setManualArea] = useState("");
@@ -291,7 +298,10 @@ function PartDetailCard({
   const summary = pricing?.summary;
   // Rate edits only change lines priced by the QuotePilot estimate.
   const ratesEditable = !pricing?.priceSource || pricing.priceSource === "QP_ESTIMATE";
-  const setPartRate = (patch: { coatingPerSqIn?: number | undefined; maskingPerSqIn?: number | undefined }) => {
+  const setPartRate = (patch: {
+    coatingPerSqIn?: number | undefined;
+    maskingPerSqIn?: number | undefined;
+  }) => {
     const merged = { ...part.rateOverride, ...patch };
     if (merged.coatingPerSqIn === undefined) delete merged.coatingPerSqIn;
     if (merged.maskingPerSqIn === undefined) delete merged.maskingPerSqIn;
@@ -508,7 +518,7 @@ function PartDetailCard({
                   warn={part.hasScale == null}
                 />
                 <Field
-                  label="Total Surface (Sq In)"
+                  label="Total Surface"
                   editable={false}
                   value={
                     <span className="flex items-center gap-2">
@@ -534,8 +544,8 @@ function PartDetailCard({
                     }
                   />
                 ) : null}
-                <Field label="Coating Area (Sq In)" value={sqInText(coatingSqIn)} />
-                <Field label="Masking Area (Sq In)" value={sqInText(maskingSqIn)} />
+                <Field label="Coating Area (SF)" value={sqFtText(coatingSqIn)} />
+                <Field label="Masking Area (SF)" value={sqFtText(maskingSqIn)} />
                 {part.dimensions?.shapeType ? (
                   <Field
                     label="Dimensions / Shape"
@@ -559,7 +569,8 @@ function PartDetailCard({
                   {part.sowDimensions ? (
                     <div className="space-y-1">
                       <Label className="text-xs">
-                        Optional flange allowance, this part (1.00 = none) · all parts: {globalBentFactor}
+                        Optional flange allowance, this part (1.00 = none) · all parts:{" "}
+                        {globalBentFactor}
                       </Label>
                       <div className="flex items-center gap-2">
                         <Input
@@ -609,7 +620,7 @@ function PartDetailCard({
                     </div>
                   ) : null}
                   <div className="space-y-1">
-                    <Label className="text-xs">Enter surface area manually (Sq In)</Label>
+                    <Label className="text-xs">Enter surface area manually (SI)</Label>
                     <div className="flex items-center gap-2">
                       <Input
                         type="number"
@@ -704,276 +715,316 @@ function PartDetailCard({
           {/* TAB 2: PRICING BREAKDOWN (Backend Calculated, PRD Formatted with Small Print & No Formulas) */}
           <TabsContent value="pricing" className="space-y-5 focus-visible:outline-none">
             <SubSection title="Pricing Calculation & Breakdown" tone="strong">
-              <div className="space-y-4">
-                {/* 1. Masking & 2. Media Blasting */}
-                <div className="grid gap-4 md:grid-cols-2">
-                  <PricingGroupCard
-                    title="Masking (per unit)"
-                    costBadge={masking ? formatMoney(masking.cost) : undefined}
-                    rows={[
-                      { label: "Total Area", value: `${wholeText(masking?.totalArea ?? totalArea)} SI` },
-                      {
-                        label: "Masked Area",
-                        value: `${wholeText(masking?.maskedArea ?? part.maskingAreaSqIn ?? 0)} SI`,
-                      },
-                      {
-                        label: "Holes",
-                        value: `${masking?.holes ?? 0}`,
-                        parenthetical: masking?.holesDescription || 'less than 1" dia',
-                      },
-                      {
-                        label: "Cost",
-                        value: masking ? `$${masking.cost.toFixed(2)} (unit)` : "—",
-                        parenthetical: pricing?.rates
-                          ? `+${fmtRate(pricing.rates.maskingPerSi, rateUnit)} of total area (${pricing.rates.maskingOverridden ? "custom rate" : `${Math.round((rateDefaults?.maskingPctOfCoatingRate ?? 0) * 100)}% of coating rate`})`
-                          : masking?.rateText,
-                      },
-                    ]}
-                  />
+              <PricingSourceTabs
+                part={part}
+                sources={sources}
+                loading={sourcesLoading}
+                hasPurchaseOrder={hasPurchaseOrder}
+                qpUnitPrice={pricing?.estimatedPricePerUnit ?? null}
+                onPatch={(patch) => onPatch?.(patch)}
+              >
+                {() => (
+                  <div className="space-y-4">
+                    {/* 1. Masking & 2. Media Blasting */}
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <PricingGroupCard
+                        title="Masking (per unit)"
+                        costBadge={masking ? formatMoney(masking.cost) : undefined}
+                        rows={[
+                          {
+                            label: "Total Area",
+                            value: areaPairText(masking?.totalArea ?? totalArea),
+                          },
+                          {
+                            label: "Masked Area",
+                            value: `${wholeText(masking?.maskedArea ?? part.maskingAreaSqIn ?? 0)} SI`,
+                          },
+                          {
+                            label: "Holes",
+                            value: `${masking?.holes ?? 0}`,
+                            parenthetical: masking?.holesDescription || 'less than 1" dia',
+                          },
+                          {
+                            label: "Cost",
+                            value: masking ? `$${masking.cost.toFixed(2)} (unit)` : "—",
+                            parenthetical: pricing?.rates
+                              ? `+${fmtRate(pricing.rates.maskingPerSi, rateUnit)} of total area (${pricing.rates.maskingOverridden ? "custom rate" : `${Math.round((rateDefaults?.maskingPctOfCoatingRate ?? 0) * 100)}% of coating rate`})`
+                              : masking?.rateText,
+                          },
+                        ]}
+                      />
 
-                  <PricingGroupCard
-                    title="Media Blasting"
-                    costBadge={mediaBlasting?.costText}
-                    rows={[
-                      { label: "Total Area", value: `${wholeText(mediaBlasting?.totalArea ?? totalArea)} SI` },
-                      {
-                        label: "Time",
-                        value:
-                          mediaBlasting?.timeText || `${wholeText(totalArea * 0.03)} min/unit`,
-                        parenthetical: mediaBlasting?.timeRateText || "0.03 min/SI",
-                      },
-                    ]}
-                  />
-                </div>
+                      <PricingGroupCard
+                        title="Media Blasting"
+                        costBadge={mediaBlasting?.costText}
+                        rows={[
+                          {
+                            label: "Total Area",
+                            value: areaPairText(mediaBlasting?.totalArea ?? totalArea),
+                          },
+                          {
+                            label: "Time",
+                            value:
+                              mediaBlasting?.timeText || `${wholeText(totalArea * 0.03)} min/unit`,
+                            parenthetical: mediaBlasting?.timeRateText || "0.03 min/SI",
+                          },
+                        ]}
+                      />
+                    </div>
 
-                {/* 3. Coating process & 4. Adjustments */}
-                <div className="grid gap-4 md:grid-cols-2">
-                  <PricingGroupCard
-                    title={coating?.processName || "Coating Process"}
-                    costBadge={coating ? formatMoney(coating.cost) : undefined}
-                    rows={[
-                      {
-                        label: "Total Area",
-                        value: `${wholeText(coating?.totalArea ?? totalArea)} SI (${oneDecimalText((coating?.totalArea ?? totalArea) / 144)} SF)`,
-                      },
-                      {
-                        label: "Time",
-                        value: coating?.timeText || "—",
-                        parenthetical: coating?.timeRateText,
-                      },
-                      {
-                        label: "Cost",
-                        value: coating?.costText || "—",
-                        parenthetical: pricing?.rates
-                          ? `${fmtRate(pricing.rates.coatingPerSi, rateUnit)}${pricing.rates.coatingOverridden ? " (custom rate)" : ""}`
-                          : coating?.costRateText,
-                      },
-                      {
-                        label: "Material",
-                        value: coating?.materialText || "—",
-                        parenthetical: coating?.materialRateText,
-                      },
-                      {
-                        label: "Color Complexity",
-                        value:
-                          coating?.colorComplexity ||
-                          part.coatingBom?.color ||
-                          "TBD",
-                      },
-                      {
-                        label: "Oven Time",
-                        value: coating?.ovenTime || "TBD",
-                      },
-                    ]}
-                  />
+                    {/* 3. Coating process & 4. Adjustments */}
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <PricingGroupCard
+                        title={coating?.processName || "Coating Process"}
+                        costBadge={coating ? formatMoney(coating.cost) : undefined}
+                        rows={[
+                          {
+                            label: "Total Area",
+                            value: areaPairText(coating?.totalArea ?? totalArea),
+                          },
+                          {
+                            label: "Time",
+                            value: coating?.timeText || "—",
+                            parenthetical: coating?.timeRateText,
+                          },
+                          {
+                            label: "Cost",
+                            value: coating?.costText || "—",
+                            parenthetical: pricing?.rates
+                              ? `${fmtRate(pricing.rates.coatingPerSi, rateUnit)}${pricing.rates.coatingOverridden ? " (custom rate)" : ""}`
+                              : coating?.costRateText,
+                          },
+                          {
+                            label: "Material",
+                            value: coating?.materialText || "—",
+                            parenthetical: coating?.materialRateText,
+                          },
+                          {
+                            label: "Color Complexity",
+                            value: coating?.colorComplexity || part.coatingBom?.color || "TBD",
+                          },
+                          {
+                            label: "Oven Time",
+                            value: coating?.ovenTime || "TBD",
+                          },
+                        ]}
+                      />
 
-                  <PricingGroupCard
-                    title="Adjustments (per unit)"
-                    rows={[
-                      {
-                        label: "Chem Film",
-                        value:
-                          adjustments?.chemFilm?.text || "—",
-                      },
-                      ...(adjustments?.partMarking?.applied
-                        ? [{ label: "Part marking", value: adjustments.partMarking.text }]
-                        : []),
-                      ...(adjustments?.packaging?.applied
-                        ? [{ label: "Special packaging", value: adjustments.packaging.text }]
-                        : []),
-                      {
-                        label: "Rush order",
-                        value: adjustments?.rushOrder?.text || "—",
-                      },
-                      {
-                        label: "Setup / Extra work",
-                        value: adjustments?.setupExtraWork?.text || "—",
-                      },
-                      {
-                        label: "Shipping",
-                        value: adjustments?.shipping?.text || "—",
-                      },
-                      {
-                        label: "Discount",
-                        value: adjustments?.discount?.text || "—",
-                      },
-                      {
-                        label: "Overhead & Profit",
-                        value: adjustments?.overheadProfit?.text || "—",
-                      },
-                      {
-                        label: "Price per Unit",
-                        value:
-                          formatMoney(unitPrice),
-                      },
-                    ]}
-                  />
-                </div>
+                      <PricingGroupCard
+                        title="Adjustments (per unit)"
+                        rows={[
+                          {
+                            label: "Chem Film",
+                            value: adjustments?.chemFilm?.text || "—",
+                          },
+                          ...(adjustments?.partMarking?.applied
+                            ? [{ label: "Part marking", value: adjustments.partMarking.text }]
+                            : []),
+                          ...(adjustments?.packaging?.applied
+                            ? [{ label: "Special packaging", value: adjustments.packaging.text }]
+                            : []),
+                          {
+                            label: "Rush order",
+                            value: adjustments?.rushOrder?.text || "—",
+                          },
+                          {
+                            label: "Setup / Extra work",
+                            value: adjustments?.setupExtraWork?.text || "—",
+                          },
+                          {
+                            label: "Shipping",
+                            value: adjustments?.shipping?.text || "—",
+                          },
+                          {
+                            label: "Discount",
+                            value: adjustments?.discount?.text || "—",
+                          },
+                          {
+                            label: "Overhead & Profit",
+                            value: adjustments?.overheadProfit?.text || "—",
+                          },
+                          {
+                            label: "Price per Unit",
+                            value: formatMoney(unitPrice),
+                          },
+                        ]}
+                      />
+                    </div>
 
-                <Separator />
+                    <Separator />
 
-                {/* 5. PRICING SUMMARY (Matching PRD Section 4 - Doubled header font size) */}
-                <div className="rounded-lg border border-border bg-card p-4 sm:p-5 shadow-2xs">
-                  <h4 className="mb-3 text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                    Pricing Summary
-                  </h4>
-                  <div className="grid gap-2 sm:grid-cols-2 divide-y sm:divide-y-0 divide-border/40 text-sm">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 py-1 border-b border-border/30">
-                        <span className="font-semibold text-foreground">
-                          {summary?.processLabel || "Coating"} rate:
-                        </span>
-                        {pricing?.rates ? (
-                          <RateInput
-                            ariaLabel="Coating rate for this part"
-                            value={pricing.rates.coatingPerSi}
-                            unit={rateUnit}
-                            modified={part.rateOverride?.coatingPerSqIn !== undefined}
-                            disabled={!ratesEditable}
-                            onCommit={(v) => setPartRate({ coatingPerSqIn: v })}
-                          />
-                        ) : (
-                          <span className="font-medium tabular-nums">—</span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between gap-2 py-1 border-b border-border/30">
-                        <span className="font-semibold text-foreground">
-                          Masking (extra):
-                          {pricing?.rates && masking && masking.cost === 0 ? (
-                            <span className="ml-1 text-[11px] font-normal text-muted-foreground">
-                              not needed on this part
+                    {/* 5. PRICING SUMMARY (Matching PRD Section 4 - Doubled header font size) */}
+                    <div className="rounded-lg border border-border bg-card p-4 sm:p-5 shadow-2xs">
+                      <h4 className="mb-3 text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                        Pricing Summary
+                      </h4>
+                      <div className="grid gap-2 sm:grid-cols-2 divide-y sm:divide-y-0 divide-border/40 text-sm">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 py-1 border-b border-border/30">
+                            <span className="font-semibold text-foreground">
+                              {summary?.processLabel || "Coating"} rate:
                             </span>
+                            {pricing?.rates ? (
+                              <RateInput
+                                ariaLabel="Coating rate for this part"
+                                value={pricing.rates.coatingPerSi}
+                                unit={rateUnit}
+                                modified={part.rateOverride?.coatingPerSqIn !== undefined}
+                                disabled={!ratesEditable}
+                                onCommit={(v) => setPartRate({ coatingPerSqIn: v })}
+                              />
+                            ) : (
+                              <span className="font-medium tabular-nums">—</span>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between gap-2 py-1 border-b border-border/30">
+                            <span className="font-semibold text-foreground">Masking (extra):</span>
+                            {pricing?.rates ? (
+                              masking && masking.cost === 0 ? (
+                                // Display only: the saved rate is kept, it just is not used on this part.
+                                <span className="flex items-center gap-2 text-muted-foreground">
+                                  <span className="text-[22px] font-normal leading-none">
+                                    not needed on this part
+                                  </span>
+                                  <span>$0.00 /{rateUnit}</span>
+                                </span>
+                              ) : (
+                                <span className="flex items-center gap-2">
+                                  <RateInput
+                                    ariaLabel="Masking rate for this part"
+                                    value={pricing.rates.maskingPerSi}
+                                    unit={rateUnit}
+                                    modified={part.rateOverride?.maskingPerSqIn !== undefined}
+                                    disabled={!ratesEditable}
+                                    onCommit={(v) => setPartRate({ maskingPerSqIn: v })}
+                                  />
+                                  {masking && masking.cost > 0 && coating && coating.cost > 0 ? (
+                                    <span className="text-xs text-muted-foreground">
+                                      ({Math.round((masking.cost / coating.cost) * 100)}% of{" "}
+                                      {formatMoney(coating.cost)})
+                                    </span>
+                                  ) : null}
+                                </span>
+                              )
+                            ) : (
+                              <span className="font-medium tabular-nums">—</span>
+                            )}
+                          </div>
+                          {!ratesEditable && pricing?.priceSource ? (
+                            <p className="py-1 text-[11px] text-muted-foreground">
+                              This line is priced from{" "}
+                              {pricing.priceSource === "PO"
+                                ? "the PO"
+                                : pricing.priceSource === "PRICELIST"
+                                  ? "the Odoo price list"
+                                  : pricing.priceSource === "HISTORY"
+                                    ? "pricing history"
+                                    : "a saved price"}
+                              , so rate edits do not change it. They only affect the QP Estimate.
+                            </p>
                           ) : null}
-                        </span>
-                        {pricing?.rates ? (
-                          <RateInput
-                            ariaLabel="Masking rate for this part"
-                            value={pricing.rates.maskingPerSi}
-                            unit={rateUnit}
-                            modified={part.rateOverride?.maskingPerSqIn !== undefined}
-                            disabled={!ratesEditable}
-                            onCommit={(v) => setPartRate({ maskingPerSqIn: v })}
-                          />
-                        ) : (
-                          <span className="font-medium tabular-nums">—</span>
-                        )}
-                      </div>
-                      {!ratesEditable && pricing?.priceSource ? (
-                        <p className="py-1 text-[11px] text-muted-foreground">
-                          This line is priced from {pricing.priceSource === "PO" ? "the PO" : pricing.priceSource === "PRICELIST" ? "the Odoo price list" : pricing.priceSource === "HISTORY" ? "pricing history" : "a saved price"}, so rate edits do not change it. They only affect the QP Estimate.
-                        </p>
-                      ) : null}
-                      {part.rateOverride &&
-                      (part.rateOverride.coatingPerSqIn !== undefined ||
-                        part.rateOverride.maskingPerSqIn !== undefined) ? (
-                        <button
-                          type="button"
-                          onClick={() => onPatch?.({ rateOverride: undefined })}
-                          className="py-1 text-left text-[11px] font-semibold text-primary underline-offset-2 hover:underline"
-                        >
-                          Reset this part to the quote rates
-                        </button>
-                      ) : null}
-                      <div className="flex justify-between py-1">
-                        <span className="font-semibold text-foreground">Media Blasting:</span>
-                        <span className="font-medium tabular-nums">
-                          {summary?.mediaBlasting || "—"}
-                        </span>
+                          {part.rateOverride &&
+                          (part.rateOverride.coatingPerSqIn !== undefined ||
+                            part.rateOverride.maskingPerSqIn !== undefined) ? (
+                            <button
+                              type="button"
+                              onClick={() => onPatch?.({ rateOverride: undefined })}
+                              className="py-1 text-left text-[11px] font-semibold text-primary underline-offset-2 hover:underline"
+                            >
+                              Reset this part to the quote rates
+                            </button>
+                          ) : null}
+                          <div className="flex justify-between py-1">
+                            <span className="font-semibold text-foreground">Media Blasting:</span>
+                            <span className="font-medium tabular-nums">
+                              {summary?.mediaBlasting || "—"}
+                            </span>
+                          </div>
+                        </div>
+                        {adjustments?.chemFilm?.applied ? (
+                          <div className="space-y-1.5">
+                            <div className="flex justify-between py-1 border-b border-border/30">
+                              <span className="font-semibold text-foreground">Chem Film:</span>
+                              <span className="font-medium tabular-nums">
+                                {summary?.chemFilm || "—"}
+                              </span>
+                            </div>
+                          </div>
+                        ) : null}
                       </div>
                     </div>
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between py-1 border-b border-border/30">
-                        <span className="font-semibold text-foreground">Chem Film:</span>
-                        <span className="font-medium tabular-nums">
-                          {summary?.chemFilm || "—"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
 
-                {/* Final Highlight Card */}
-                <div className="rounded-xl bg-primary p-5 text-primary-foreground shadow-sm">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-base font-semibold opacity-90">Price per Unit:</span>
-                      <span className="text-3xl font-black tabular-nums">
-                        {formatMoney(unitPrice)}
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-sm opacity-90 font-medium">
-                        Quantity: {quantity} pcs
-                      </span>
-                    </div>
-                  </div>
-                  <Separator className="my-3 bg-primary-foreground/25" />
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-base font-semibold">
-                      Total Line Item ({quantity} Qty):
-                    </span>
-                    <span className="text-2xl font-black tabular-nums">
-                      {formatMoney(lineTotal)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Source documents (moved here from the Part Summary) */}
-                {poDocuments.length > 0 || (uploadedFiles && uploadedFiles.length > 0) ? (
-                  <div className="rounded-lg border border-border bg-card p-4 shadow-2xs">
-                    <h4 className="mb-2 text-base font-bold text-foreground">Source Documents</h4>
-                    <ul className="space-y-1.5 text-sm">
-                      {poDocuments.map((d) => (
-                        <li key={d.url} className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="truncate text-muted-foreground">{d.name}</span>
-                          <a
-                            href={d.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
-                          >
-                            <ExternalLink className="size-3.5" /> View original document
-                          </a>
-                        </li>
-                      ))}
-                      {onOpenDrawing && uploadedFiles && uploadedFiles.length > 0 ? (
-                        <li className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="truncate text-muted-foreground">
-                            {part.sourceDrawingFile || uploadedFiles[0]?.name}
+                    {/* Final Highlight Card */}
+                    <div className="rounded-xl bg-primary p-5 text-primary-foreground shadow-sm">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <div className="flex flex-wrap items-baseline gap-2">
+                          <span className="text-base font-semibold opacity-90">
+                            Price per Unit:
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => onOpenDrawing(part.sourceDrawingFile)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
-                          >
-                            <ExternalLink className="size-3.5" /> View original drawing
-                          </button>
-                        </li>
-                      ) : null}
-                    </ul>
+                          <span className="text-3xl font-black tabular-nums">
+                            {formatMoney(unitPrice)}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-sm opacity-90 font-medium">
+                            Quantity: {quantity} pcs
+                          </span>
+                        </div>
+                      </div>
+                      <Separator className="my-3 bg-primary-foreground/25" />
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="text-base font-semibold">
+                          Total Line Item ({quantity} Qty):
+                        </span>
+                        <span className="text-2xl font-black tabular-nums">
+                          {formatMoney(lineTotal)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Source documents (moved here from the Part Summary) */}
+                    {poDocuments.length > 0 || (uploadedFiles && uploadedFiles.length > 0) ? (
+                      <div className="rounded-lg border border-border bg-card p-4 shadow-2xs">
+                        <h4 className="mb-2 text-base font-bold text-foreground">
+                          Source Documents
+                        </h4>
+                        <ul className="space-y-1.5 text-sm">
+                          {poDocuments.map((d) => (
+                            <li
+                              key={d.url}
+                              className="flex flex-wrap items-center justify-between gap-2"
+                            >
+                              <span className="truncate text-muted-foreground">{d.name}</span>
+                              <a
+                                href={d.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
+                              >
+                                <ExternalLink className="size-3.5" /> View original document
+                              </a>
+                            </li>
+                          ))}
+                          {onOpenDrawing && uploadedFiles && uploadedFiles.length > 0 ? (
+                            <li className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="truncate text-muted-foreground">
+                                {part.sourceDrawingFile || uploadedFiles[0]?.name}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onOpenDrawing(part.sourceDrawingFile)}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
+                              >
+                                <ExternalLink className="size-3.5" /> View original drawing
+                              </button>
+                            </li>
+                          ) : null}
+                        </ul>
+                      </div>
+                    ) : null}
                   </div>
-                ) : null}
-              </div>
+                )}
+              </PricingSourceTabs>
             </SubSection>
           </TabsContent>
 
@@ -1103,7 +1154,9 @@ export function SectionExtraction({
         parts: extraction.parts,
         adjustments: { chemFilm: chemFilmRequested },
         rateOverrides: extraction.rateOverrides ?? {},
-        quoteOptions: { certificateRequired: extraction.purchaseOrder?.certificateRequired === true },
+        quoteOptions: {
+          certificateRequired: extraction.purchaseOrder?.certificateRequired === true,
+        },
       }),
     })
       .then(async (response) => {
@@ -1245,7 +1298,9 @@ export function SectionExtraction({
   const [globalBentFactor, setGlobalBentFactor] = useState<number>(DEFAULT_BENT_FACTOR);
   const [globalBentInput, setGlobalBentInput] = useState<string>(String(DEFAULT_BENT_FACTOR));
   useEffect(() => {
-    const first = (extraction?.parts ?? []).find((p) => p.areaSource === "sow_estimate" && p.bentFactor);
+    const first = (extraction?.parts ?? []).find(
+      (p) => p.areaSource === "sow_estimate" && p.bentFactor,
+    );
     if (first?.bentFactor) {
       setGlobalBentFactor(first.bentFactor);
       setGlobalBentInput(String(first.bentFactor));
@@ -1327,9 +1382,9 @@ export function SectionExtraction({
       area:
         displayArea === 0
           ? "Unknown"
-          : `${part.areaSource === "sow_estimate" ? "≈ " : ""}${wholeText(displayArea)} Sq In`,
-      areaTag: [
-        displayArea > 0 ? sqFtText(displayArea) : "",
+          : `${part.areaSource === "sow_estimate" ? "≈ " : ""}${sqInText(displayArea)}`,
+      areaSf: displayArea > 0 ? sqFtText(displayArea) : "",
+      areaTag:
         part.areaSource === "sow_estimate"
           ? "est. from SOW size"
           : part.areaSource === "manual"
@@ -1337,9 +1392,6 @@ export function SectionExtraction({
             : displayArea === 0
               ? "no size / drawing"
               : "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
       areaTitle:
         displayArea === 0
           ? part.areaUnknownReason ||
@@ -1431,7 +1483,7 @@ export function SectionExtraction({
             <span className="font-medium text-sm">
               AI extraction and deterministic pricing complete.
             </span>
-            <span className="text-xs font-semibold text-primary">
+            <span className="text-2xl font-bold text-primary">
               Quote Total: {pricing ? formatMoney(pricing.quoteTotal) : "Calculating..."}
             </span>
           </AlertDescription>
@@ -1464,6 +1516,9 @@ export function SectionExtraction({
           onPatch={(patch) => onPatchPart?.(selectedPartIndex, patch)}
           globalBentFactor={globalBentFactor}
           rateUnit={extraction?.rateUnit ?? "SF"}
+          sources={sources[selectedPartIndex]}
+          sourcesLoading={sourcesLoading}
+          hasPurchaseOrder={Boolean(extraction?.purchaseOrder)}
         />
       ) : (
         <>
@@ -1580,7 +1635,12 @@ export function SectionExtraction({
                       value={globalBentInput}
                       onChange={(e) => setGlobalBentInput(e.target.value)}
                     />
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={applyGlobalBent}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={applyGlobalBent}
+                    >
                       Apply
                     </Button>
                   </span>
@@ -1598,13 +1658,14 @@ export function SectionExtraction({
                       <col className="w-[3%]" />
                       <col className="w-[11%]" />
                       <col className="w-[19%]" />
-                      <col className="w-[7%]" />
-                      <col className="w-[10%]" />
+                      <col className="w-[5%]" />
                       <col className="w-[11%]" />
                       <col className="w-[14%]" />
-                      <col className="w-[9%]" />
-                      <col className="w-[6%]" />
+                      <col className="w-[5%]" />
                       <col className="w-[10%]" />
+                      <col className="w-[8%]" />
+                      <col className="w-[5%]" />
+                      <col className="w-[9%]" />
                     </colgroup>
                     <thead>
                       <tr className="border-b border-slate-300 bg-slate-100/90 font-bold text-slate-800 dark:border-border dark:bg-muted/80 dark:text-slate-200">
@@ -1613,10 +1674,13 @@ export function SectionExtraction({
                         <th className="border-r border-slate-300 px-2 py-3">Name / Description</th>
                         <th className="border-r border-slate-300 px-1.5 py-3 text-center">Rev</th>
                         <th className="border-r border-slate-300 px-2 py-3 text-right">
-                          Sq In / Unit
+                          SI / Unit
                         </th>
                         <th className="border-r border-slate-300 px-2 py-3">Work Type</th>
-                        <th className="border-r border-slate-300 px-1.5 py-3 text-center" title="Part marking (laser engraving after coating)">
+                        <th
+                          className="border-r border-slate-300 px-1.5 py-3 text-center"
+                          title="Part marking (laser engraving after coating)"
+                        >
                           Mark
                         </th>
                         <th className="border-r border-slate-300 px-2 py-3">Price Model</th>
@@ -1665,6 +1729,7 @@ export function SectionExtraction({
                               title={row.areaTitle}
                             >
                               {row.area}
+                              {row.areaSf ? <span className="block">{row.areaSf}</span> : null}
                               {row.areaTag ? (
                                 <span className="block text-[10px] font-normal text-muted-foreground">
                                   {row.areaTag}
@@ -1744,7 +1809,8 @@ export function SectionExtraction({
                           <td colSpan={10} className="px-2 py-2 text-right font-semibold">
                             Other charges: {item.description}
                             <span className="ml-1 font-normal text-muted-foreground">
-                              ({formatMoney(item.groupTotal)} of {formatMoney(item.minimum)} minimum)
+                              ({formatMoney(item.groupTotal)} of {formatMoney(item.minimum)}{" "}
+                              minimum)
                             </span>
                           </td>
                           <td className="px-2 py-2 text-right tabular-nums">
@@ -1757,7 +1823,8 @@ export function SectionExtraction({
                           <td colSpan={10} className="px-2 py-2 text-right font-semibold">
                             Other charges: Part Marking
                             <span className="ml-1 font-normal text-muted-foreground">
-                              ({pricing.partMarking.units} units, {formatMoney(pricing.partMarking.minimumCharge)} minimum)
+                              ({pricing.partMarking.units} units,{" "}
+                              {formatMoney(pricing.partMarking.minimumCharge)} minimum)
                             </span>
                           </td>
                           <td className="px-2 py-2 text-right tabular-nums">
@@ -1765,7 +1832,8 @@ export function SectionExtraction({
                           </td>
                         </tr>
                       ) : null}
-                      {pricing?.certificateOfConformance?.required && pricing.certificateOfConformance.rate > 0 ? (
+                      {pricing?.certificateOfConformance?.required &&
+                      pricing.certificateOfConformance.rate > 0 ? (
                         <tr className="border-t border-slate-300 bg-slate-50/60 text-xs dark:bg-muted/20">
                           <td colSpan={10} className="px-2 py-2 text-right font-semibold">
                             Certificate of conformance (required by customer)
@@ -1806,7 +1874,6 @@ export function SectionExtraction({
               </CardContent>
             </Card>
           )}
-
         </>
       )}
 

@@ -26,7 +26,11 @@ export function Field({
         <div
           className={cn(
             "text-[15px]",
-            warn ? "font-medium text-warning" : "text-foreground",
+            warn
+              ? "font-medium text-warning"
+              : value === "Not provided"
+                ? "font-medium text-orange-600"
+                : "text-foreground",
             !value && !children && "text-muted-foreground",
           )}
         >

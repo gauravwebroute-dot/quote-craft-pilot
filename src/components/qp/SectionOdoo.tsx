@@ -226,7 +226,7 @@ export function SectionOdoo({
   } | null>(null);
   // ATTACHMENTS table (one row per part / Odoo product). A part row is ticked by default; unticking it files
   // nothing on that product. fileOverride holds the files the estimator ticked or unticked by hand, and
-  // partFiles the files added with a row's own Add File button (they go to that product only).
+  // partFiles the files added with a row's own Add File button (they go to the product and the quotation).
   const [partOff, setPartOff] = useState<Record<string, boolean>>({});
   const [fileOverride, setFileOverride] = useState<Record<string, Record<string, boolean>>>({});
   const [partFiles, setPartFiles] = useState<Record<string, File[]>>({});
@@ -234,7 +234,7 @@ export function SectionOdoo({
   const filesToAttach = (() => {
     const seen = new Set<string>();
     const out: File[] = [];
-    for (const f of [...sourceFiles, ...extraFiles]) {
+    for (const f of [...sourceFiles, ...extraFiles, ...Object.values(partFiles).flat()]) {
       const key = `${f.name}|${f.size}`;
       if (!seen.has(key)) {
         seen.add(key);
@@ -278,21 +278,6 @@ export function SectionOdoo({
       (partFiles[partNumber] ?? []).some((x) => fileKey(x) === fileKey(f))
     );
   };
-  // Files that were added to a part only: they are filed on the product, not on the quotation.
-  const productOnlyFiles = (() => {
-    const quotationKeys = new Set(filesToAttach.map(fileKey));
-    const seen = new Set<string>();
-    const out: File[] = [];
-    for (const list of Object.values(partFiles)) {
-      for (const f of list) {
-        if (!quotationKeys.has(fileKey(f)) && !seen.has(fileKey(f))) {
-          seen.add(fileKey(f));
-          out.push(f);
-        }
-      }
-    }
-    return out;
-  })();
   const localDate = () => {
     const d = new Date();
     const mm = String(d.getMonth() + 1).padStart(2, "0");
@@ -301,7 +286,7 @@ export function SectionOdoo({
   };
 
   const attachFiles = async (orderId: number) => {
-    if (!filesToAttach.length && !productOnlyFiles.length) {
+    if (!filesToAttach.length) {
       setAttachStatus({ attached: [], skipped: [], failed: [] });
       return;
     }
@@ -310,10 +295,6 @@ export function SectionOdoo({
       const form = new FormData();
       form.append("saleOrderId", String(orderId));
       filesToAttach.forEach((f) => form.append("files", f, f.name));
-      productOnlyFiles.forEach((f) => form.append("files", f, f.name));
-      if (productOnlyFiles.length) {
-        form.append("productOnlyFiles", JSON.stringify(productOnlyFiles.map(fileKey)));
-      }
       const assignments = partRows
         .filter((r) => r.partNumber && !partOff[r.partNumber])
         .flatMap((r) =>
@@ -418,6 +399,19 @@ export function SectionOdoo({
         businessUnit,
       ])
     : null;
+  // Close any open file dropdown when the user taps anywhere outside it.
+  useEffect(() => {
+    const close = (e: Event) => {
+      document
+        .querySelectorAll<HTMLDetailsElement>("details[data-file-menu][open]")
+        .forEach((d) => {
+          if (!d.contains(e.target as Node)) d.removeAttribute("open");
+        });
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
+
   useEffect(() => {
     if (extraction) {
       void runCrossCheck();
@@ -699,10 +693,7 @@ export function SectionOdoo({
           <ul className="list-disc space-y-1 pl-5">
             <li>QuotePilot never stores files or drawings.</li>
             <li>Quote sessions are not saved.</li>
-            <li>
-              New Odoo Products will be created for new products (based on part number). Existing
-              products will have new attachments added to their product folder.
-            </li>
+            <li>New Odoo Products will be created for new products (based on part number).</li>
           </ul>
         </CardContent>
       </Card>
@@ -713,14 +704,15 @@ export function SectionOdoo({
           <CardTitle className="text-base tracking-wide">ATTACHMENTS</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <p className="text-muted-foreground">
-            Drawings, STEP files and SOW attachments are uploaded to the Odoo Products. Purchase
-            orders and emails are not uploaded to the Odoo Products.
-          </p>
-          <p className="text-muted-foreground">
-            The items below are attached to the Odoo quote when it is uploaded into Odoo. Files
-            added with a part's Add File button go to that Odoo Product only.
-          </p>
+          <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+            <li>Purchase orders, notes and emails are not uploaded to Odoo Products.</li>
+            <li>Drawings, STEP, and SOW files are uploaded to the corresponding Odoo Products.</li>
+            <li>
+              All files listed below are attached to the Odoo Quote when the quote is uploaded to
+              Odoo.
+            </li>
+            <li>Below are files to be uploaded to each Odoo Product folder.</li>
+          </ul>
           {partRows.length ? (
             <div className="overflow-x-auto rounded-md border border-[#374151]/40">
               <table className="w-full border-collapse text-left text-sm">
@@ -760,7 +752,7 @@ export function SectionOdoo({
                         <td className="px-3 py-2">
                           {hasNumber ? (
                             <div className="flex flex-wrap items-center gap-2">
-                              <details className="relative">
+                              <details className="relative" data-file-menu>
                                 <summary
                                   className={`cursor-pointer select-none rounded-md border border-[#374151] px-2.5 py-1 text-xs font-medium ${on ? "" : "opacity-50"}`}
                                 >

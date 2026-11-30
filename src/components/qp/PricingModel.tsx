@@ -206,10 +206,10 @@ export function PricingModel({
   // A stored QP Estimate only sticks when the operator picked it by hand; otherwise the default
   // priority applies, so a PO / price list / history price is used as soon as it becomes available.
   const keepStored =
-    stored && availableKeys.includes(stored) && (stored !== "QP_ESTIMATE" || part.priceSourceManual === true);
-  const effective: PricingSourceKey = keepStored
-    ? stored!
-    : (availableKeys[0] ?? "QP_ESTIMATE");
+    stored &&
+    availableKeys.includes(stored) &&
+    (stored !== "QP_ESTIMATE" || part.priceSourceManual === true);
+  const effective: PricingSourceKey = keepStored ? stored! : (availableKeys[0] ?? "QP_ESTIMATE");
 
   const selectedHistory =
     history.find((h) => h.id === part.priceRef) ?? (history.length ? history[0]! : undefined);
@@ -664,6 +664,176 @@ export function PricingModel({
           </p>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The four pricing-model tabs at the top of a part's Pricing Breakdown. They share state with the
+ * Part Summary "Price Model" dropdown (same `priceSource` / `priceSourceManual` fields), so picking a
+ * tab here changes the price used everywhere. Sources with no price are greyed out.
+ * `children` receives the selected key; the caller shows the full QP breakdown for QP_ESTIMATE.
+ */
+export function PricingSourceTabs({
+  part,
+  sources,
+  loading,
+  hasPurchaseOrder,
+  qpUnitPrice,
+  onPatch,
+  children,
+}: {
+  part: ExtractionPart;
+  sources?: PartPricingSources | undefined;
+  loading: boolean;
+  hasPurchaseOrder: boolean;
+  qpUnitPrice: number | null;
+  onPatch: (patch: PartPatch) => void;
+  children: (selected: PricingSourceKey) => React.ReactNode;
+}) {
+  const qty = Number(part.quantity) > 0 ? Number(part.quantity) : 1;
+  const poPrice = part.poLine?.unitPrice ?? null;
+  const history = sources?.history ?? [];
+  const tier = tierFor(sources?.priceList, qty);
+  const selectedHistory =
+    history.find((h) => h.id === part.priceRef) ?? (history.length ? history[0]! : undefined);
+  const currency = sources?.priceList?.currency ?? null;
+
+  const tabs: Array<{
+    key: PricingSourceKey;
+    label: string;
+    available: boolean;
+    price: number | null;
+    source: string;
+    why: string;
+  }> = [
+    {
+      key: "PO",
+      label: "PO",
+      available: poPrice != null && poPrice > 0,
+      price: poPrice,
+      source: "Purchase Order",
+      why: !hasPurchaseOrder ? "No PO uploaded" : "The PO has no price for this part",
+    },
+    {
+      key: "PRICELIST",
+      label: "Odoo Price List",
+      available: tier != null,
+      price: tier?.unitPrice ?? null,
+      source: sources?.priceList?.priceListName || "Odoo price list",
+      why: sources?.priceList?.tiers?.length
+        ? `No price listed for qty ${qty}`
+        : "No price listed in Odoo",
+    },
+    {
+      key: "HISTORY",
+      label: "Recent SO / Pricing History",
+      available: history.length > 0,
+      price: selectedHistory?.unitPrice ?? null,
+      source: selectedHistory
+        ? `${selectedHistory.saleOrderName}${selectedHistory.date ? ` · ${selectedHistory.date}` : ""}`
+        : "Sales order history",
+      why: "No sales order history for this part",
+    },
+    {
+      key: "QP_ESTIMATE",
+      label: "QP Estimate",
+      available: true,
+      price: qpUnitPrice,
+      source: "QuotePilot estimate",
+      why: "",
+    },
+  ];
+
+  const availableKeys = tabs.filter((t) => t.available).map((t) => t.key);
+  const stored = (part.priceSource === "LAST_QUOTED" ? "HISTORY" : part.priceSource) as
+    PricingSourceKey | undefined;
+  const keepStored =
+    stored &&
+    availableKeys.includes(stored) &&
+    (stored !== "QP_ESTIMATE" || part.priceSourceManual === true);
+  const selected: PricingSourceKey = keepStored ? stored! : (availableKeys[0] ?? "QP_ESTIMATE");
+
+  const pick = (t: (typeof tabs)[number]) => {
+    if (!t.available) return;
+    if (t.key === "QP_ESTIMATE") {
+      onPatch({
+        priceSource: "QP_ESTIMATE",
+        priceSourceManual: true,
+        priceOverrideUnit: undefined,
+        priceRef: undefined,
+      });
+    } else if (t.price != null) {
+      onPatch({
+        priceSource: t.key,
+        priceSourceManual: true,
+        priceOverrideUnit: t.price,
+        priceRef: t.key === "HISTORY" ? selectedHistory?.id : undefined,
+      });
+    }
+  };
+
+  const current = tabs.find((t) => t.key === selected)!;
+
+  return (
+    <div className="space-y-4">
+      <div role="tablist" aria-label="Pricing model" className="flex flex-wrap gap-2">
+        {tabs.map((t) => {
+          const active = t.key === selected;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              disabled={!t.available}
+              title={t.available ? t.source : t.why}
+              onClick={() => pick(t)}
+              className={
+                active
+                  ? "rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground"
+                  : t.available
+                    ? "rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
+                    : "cursor-not-allowed rounded-md border border-slate-200 bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-400"
+              }
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+      {loading && selected !== "QP_ESTIMATE" ? (
+        <p className="text-xs text-muted-foreground">Loading pricing sources…</p>
+      ) : null}
+      {selected === "QP_ESTIMATE" ? (
+        children(selected)
+      ) : (
+        <div className="rounded-lg bg-sky-50 p-4 dark:bg-sky-950/30">
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+            <div>
+              <span className="block text-xs font-medium text-muted-foreground">Unit Price</span>
+              <span className="text-3xl font-bold tabular-nums">
+                {money(current.price, currency)}
+              </span>
+              <span className="block text-xs text-muted-foreground">Source: {current.source}</span>
+            </div>
+            <div>
+              <span className="block text-xs text-muted-foreground">Quantity</span>
+              <span className="text-2xl font-bold tabular-nums">{qty}</span>
+            </div>
+            <span className="text-xl text-muted-foreground">×</span>
+            <div>
+              <span className="block text-xs text-muted-foreground">Extended Price</span>
+              <span className="text-2xl font-bold tabular-nums">
+                {current.price != null ? money(current.price * qty, currency) : "—"}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {qty} × {money(current.price, currency)}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
