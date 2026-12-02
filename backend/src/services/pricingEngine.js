@@ -15,6 +15,19 @@ const validRate = (v) => {
 };
 
 /**
+ * True when the drawing / scope-of-work masking text asks for masking ("MASK PER DRAWING", "masking required",
+ * "masked areas"). Plain negations ("no masking", "do not mask", "none", "not required") and empty or
+ * NOT_SPECIFIED text do not count.
+ */
+export function maskingRequiredByNote(text) {
+  const t = String(text ?? "").trim();
+  if (!t || !/mask/i.test(t)) return false;
+  if (/\b(no|not|without|don'?t|do not|never)\b[^.;,]{0,20}\bmask/i.test(t)) return false;
+  if (/\bmask\w*\b[^.;,]{0,20}\b(not required|none|n\/a)\b/i.test(t)) return false;
+  return true;
+}
+
+/**
  * @param rateOverrides optional per-quote rate overrides, all in $ per square inch:
  *   { powder|ceramic|other: { coating?, masking? }, chemFilm? }. A part's own `rateOverride`
  *   ({ coatingPerSqIn?, maskingPerSqIn? }) wins over these. The rate card itself is never changed.
@@ -103,7 +116,10 @@ export function calculatePartPrice(part, rateCard, overrides = {}, rateOverrides
   const maskPct = Number(rc.masking?.pctOfCoatingRate) || 0;
   const maskOverride = validRate(partOv.maskingPerSqIn) ?? validRate(classOv.masking);
   const maskingRate = maskOverride ?? coatRate * maskPct;
-  const isMaskingNeeded = maskedArea > 0 || holesCount > 0;
+  // The drawing or scope of work can also say it in words ("MASK PER DRAWING", "masking", "masked areas").
+  const maskingNoted = maskingRequiredByNote(part.coatingBom?.masking);
+  const isMaskingNeeded = maskedArea > 0 || holesCount > 0 || maskingNoted;
+  const maskingUnmeasured = maskingNoted && !(maskedArea > 0) && !(holesCount > 0);
   const maskingCost = isMaskingNeeded ? round2(totalArea * maskingRate) : 0;
   const masking = {
     totalArea: round2(totalArea),
@@ -112,7 +128,7 @@ export function calculatePartPrice(part, rateCard, overrides = {}, rateOverrides
     holesDescription: rc.masking?.defaultHoleDescription || "less than 1\" dia",
     cost: maskingCost,
     rateText: isMaskingNeeded
-      ? `+${fmtRate(maskingRate)} of total area (${maskOverride !== null ? "custom rate" : `${(maskPct * 100).toFixed(0)}% of coating rate`})`
+      ? `+${fmtRate(maskingRate)} of total area (${maskOverride !== null ? "custom rate" : `${(maskPct * 100).toFixed(0)}% of coating rate`})${maskingUnmeasured ? ". Masking is required per the drawing, but the masked area could not be measured. Please review." : ""}`
       : "$0.00 (no masking required)",
     unitCostText: `$${maskingCost.toFixed(2)} (unit)`,
   };

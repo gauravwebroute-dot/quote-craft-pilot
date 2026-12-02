@@ -883,8 +883,8 @@ function PartDetailCard({
                               masking && masking.cost === 0 ? (
                                 // Display only: the saved rate is kept, it just is not used on this part.
                                 <span className="flex items-center gap-2 text-muted-foreground">
-                                  <span className="text-[22px] font-normal leading-none">
-                                    not needed on this part
+                                  <span className="text-[11px] font-normal">
+                                    Not needed on this part
                                   </span>
                                   <span>$0.00 /{rateUnit}</span>
                                 </span>
