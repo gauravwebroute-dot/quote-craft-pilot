@@ -49,6 +49,7 @@ const SYSTEM_PROMPT = `You are extracting structured engineering, coating, and R
 
 8. EXTRACT COATING DETAILS VERBATIM:
    Extract primer, topcoat, prep, color, coverage, masking, sequencing, and part mark exactly as written — verbatim with no paraphrasing.
+   MASKING: if the notes say "MASK", "MASKING" or "MASKED" in any form (for example "MASK PER DRAWING", "MASK PRIOR TO COATING", "MASKED AREAS"), copy that text verbatim into coatingBom.masking, and if the masked surface can be measured or estimated from the drawing, return it as maskingAreaSqIn. Never write "NOT_SPECIFIED" for masking when the drawing mentions masking.
 9. PRIMARY IDENTITY EXTRACTION (drives duplicate detection and Odoo price history - be exact):
    - partNumber: the main Part / Drawing Number from the main Title Block (usually bottom-right). If several numbers exist (BOM items vs the assembly), use the main sheet identity. Copy it exactly as printed; never invent or reformat it.
    - revision: the Revision tag from the title block / revision table (e.g. "C00", "REV B", "01"). If it is missing, return "0".
