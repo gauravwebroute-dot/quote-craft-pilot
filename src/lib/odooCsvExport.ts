@@ -93,11 +93,26 @@ export function mapQuotePilotToOdooCsv(
     const effectiveArea = coatingSqIn > 0 ? coatingSqIn : totalArea;
     const unitName = partNumber || part.partName || part.partSummary || "Coating Line Item";
     const colorText = part.coatingBom?.["color"] || part.coatingBom?.["topcoat"] || "Color TBD";
+    // Only what applies to this part is shown: the spec when the drawing/PO states one, masking when there is
+    // masked area (or the drawing calls for masking but it could not be measured).
+    const specRaw = String(part.coatingBom?.["spec"] ?? "").trim();
+    const specLine =
+      specRaw && !/^not[\s_-]*specified$/i.test(specRaw) && ![workType, colorText].includes(specRaw)
+        ? `Spec: ${specRaw}`
+        : null;
+    const maskLine =
+      maskingSqIn > 0
+        ? `Masking: ${areaPerUnitText(maskingSqIn, /powder/i.test(workType))}`
+        : isMaskingNeeded && (priced?.breakdown?.masking?.cost ?? 0) > 0
+          ? "Masking: per drawing (area to be confirmed)"
+          : null;
     const fullDescription = [
       unitName,
       areaPerUnitText(effectiveArea, /powder/i.test(workType)),
       workType,
       colorText,
+      ...(specLine ? [specLine] : []),
+      ...(maskLine ? [maskLine] : []),
       ...(hasPrice ? [] : ["Price pending"]),
     ].join("\n");
 
