@@ -76,7 +76,7 @@ export async function extractFromFiles(files, emailText, modelName) {
     throw new Error("OPENROUTER_API_KEY is missing in environment variables.");
   }
 
-  const defaultModel = process.env.DEFAULT_EXTRACTION_MODEL || "~google/gemini-flash-latest";
+  const defaultModel = process.env.DEFAULT_EXTRACTION_MODEL || "~openai/gpt-latest";
   const model = modelName || defaultModel;
 
   try {
@@ -86,7 +86,7 @@ export async function extractFromFiles(files, emailText, modelName) {
     if (
       model !== defaultModel &&
       model !== "google/gemini-2.5-flash" &&
-      model !== "~google/gemini-flash-latest"
+      model !== "~openai/gpt-latest"
     ) {
       console.warn(
         `[OpenRouter] Extraction with model "${model}" failed (${err.message}). Falling back to Gemini: "${defaultModel}"`,
