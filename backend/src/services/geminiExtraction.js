@@ -33,6 +33,9 @@ const SYSTEM_PROMPT = `You are extracting structured engineering, coating, and R
 6. MANDATORY SURFACE AREA ESTIMATION POLICY:
    Surface area is REQUIRED for quotation generation. You must ALWAYS return a positive numeric totalSurfaceAreaSqIn. Returning null, unknown, or empty area is not allowed under any circumstance.
    Confidence Tiers: HIGH (Drawing-stated / CAD-derived), MEDIUM-HIGH (Dimension-based calculation), MEDIUM (Geometry estimation), LOW-MEDIUM (BOM-assisted estimation), LOW (Visual estimation only). Provide estimationMethod and reasoningSummary naming the step used.
+   DIMENSIONS RULE: use the three LARGEST overall (outermost) dimensions of the part as overallLengthIn / overallWidthIn / overallHeightIn, never a sub-feature, hole spacing or wall height. Cross-check them against every view before answering.
+   HOLLOW PARTS: set dimensions.isHollow = true when the part is a hollow box, enclosure, tube or weldment whose inside surface is also coated; if it appears hollow treat it as hollow. Otherwise false.
+   GENERAL SHAPE: return generalShape, one plain-English sentence describing the part and what the surface area includes (e.g. "Box with an outer flange face. The total surface area includes the hollow box and the flange area.").
 
 7. NON-AREA HALLUCINATION GUARDRAIL:
    Any field the source documents do not address (e.g. no tolerance callout, no material spec) MUST return "NOT_SPECIFIED", never a plausible-sounding default. (Surface area is exempt).

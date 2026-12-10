@@ -82,7 +82,19 @@ export function calculateSurfaceArea(dims, modelFallbackArea = null) {
 
     if (hasPositive(dims.overallLengthIn, dims.overallWidthIn, dims.overallHeightIn)) {
       const { overallLengthIn: l, overallWidthIn: w, overallHeightIn: h } = dims;
-      const area = 2 * (l * w + l * h + w * h);
+      const outer = 2 * (l * w + l * h + w * h);
+      if (dims.isHollow === true) {
+        // Hollow parts are coated inside and out. Counting the inside as equal to the outside is a
+        // deliberately generous approximation (wall thickness ignored) - flagged for review.
+        return {
+          computed: true,
+          areaSqIn: round2(outer * 2),
+          confidence: "LOW-MEDIUM",
+          method: "Step 4: Geometry estimation (Hollow, inside + outside)",
+          reasoningSummary: `Part appears hollow. Outside bounding-box area of ${round2(outer)} sq in (${l}" × ${w}" × ${h}") was doubled to include the inside surface. Approximate - please review.`,
+        };
+      }
+      const area = outer;
       return {
         computed: true,
         areaSqIn: round2(area),

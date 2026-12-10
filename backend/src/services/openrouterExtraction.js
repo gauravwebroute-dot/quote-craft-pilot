@@ -42,6 +42,9 @@ const SYSTEM_PROMPT = `You are extracting structured engineering, coating, and R
    5. BOM-assisted estimation (LOW-MEDIUM 30-49%)
    6. Visual estimation from drawings, screenshots, PDFs, photos, or reference images (LOW <30%)
    If no explicit dimensions exist, generate the best possible visual/scale engineering estimate and set areaConfidence: "LOW". Always provide estimationMethod and reasoningSummary naming the step used.
+   DIMENSIONS RULE: use the three LARGEST overall (outermost) dimensions of the part as overallLengthIn / overallWidthIn / overallHeightIn, never a sub-feature, hole spacing or wall height. Cross-check them against every view before answering.
+   HOLLOW PARTS: set dimensions.isHollow = true when the part is a hollow box, enclosure, tube or weldment whose inside surface is also coated; if it appears hollow treat it as hollow. Otherwise false.
+   GENERAL SHAPE: return generalShape, one plain-English sentence describing the part and what the surface area includes (e.g. "Box with an outer flange face. The total surface area includes the hollow box and the flange area.").
 
 7. NON-AREA HALLUCINATION GUARDRAIL:
    Never invent material, heat treatment, masking, blasting, color, or specs.

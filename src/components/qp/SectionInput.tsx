@@ -88,6 +88,18 @@ export type ExtractionPart = {
     overallHeightIn: number | null;
     diameterIn: number | null;
     holes: Array<{ diameterIn: number; count: number }>;
+    isHollow?: boolean | null;
+  } | null;
+  /** One-line plain-English description of the part and what its area includes. */
+  generalShape?: string | null;
+  /** AI-derived area kept aside while the estimator overrides it, so it can be restored. */
+  aiArea?: {
+    totalSurfaceAreaSqIn: number;
+    coatingAreaSqIn: number | null;
+    areaConfidence: "HIGH" | "MEDIUM-HIGH" | "MEDIUM" | "LOW-MEDIUM" | "LOW";
+    estimationMethod: string | null;
+    reasoningSummary: string | null;
+    areaSource?: "drawing" | "cad" | "sow_estimate" | "manual" | "none" | null;
   } | null;
   totalSurfaceAreaSqIn: number;
   coatingAreaSqIn: number | null;
