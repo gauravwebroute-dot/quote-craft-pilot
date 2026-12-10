@@ -110,6 +110,11 @@ export const EXTRACTION_TOOL = {
                   description:
                     "flat_plate: a single flat sheet, possibly with holes. cylindrical: round tube/rod/pipe. complex_folded: multiple bent/joined faces (brackets, riveted multi-panel assemblies).",
                 },
+                isHollow: {
+                  type: ["boolean", "null"],
+                  description:
+                    "true when the part is a hollow box/enclosure/tube/weldment (a closed or open shell with an inside surface that will also be coated). false for solid or single-sheet parts. null if you cannot tell.",
+                },
                 overallLengthIn: { type: ["number", "null"] },
                 overallWidthIn: { type: ["number", "null"] },
                 overallHeightIn: { type: ["number", "null"], description: "For cylindrical parts, this is the length along the axis." },
@@ -127,7 +132,12 @@ export const EXTRACTION_TOOL = {
                   },
                 },
               },
-              required: ["source", "referenceObjectUsed", "shapeType", "overallLengthIn", "overallWidthIn", "overallHeightIn", "diameterIn", "holes"],
+              required: ["source", "referenceObjectUsed", "shapeType", "overallLengthIn", "overallWidthIn", "overallHeightIn", "diameterIn", "holes", "isHollow"],
+            },
+            generalShape: {
+              type: ["string", "null"],
+              description:
+                "ONE short plain-English sentence saying what the part is and how its surface area was understood, e.g. 'Box with an outer flange face. The total surface area includes the hollow box and the flange area.'",
             },
             totalSurfaceAreaSqIn: {
               type: "number",
@@ -196,7 +206,7 @@ export const EXTRACTION_TOOL = {
           required: [
             "partNumber", "partName", "partSummary", "revision", "isAssembly", "existingCoating",
             "material", "partMark", "partMarkSpec", "prepType", "hasScale",
-            "quantity", "dimensions", "totalSurfaceAreaSqIn", "coatingAreaSqIn", "maskingAreaSqIn",
+            "quantity", "dimensions", "generalShape", "totalSurfaceAreaSqIn", "coatingAreaSqIn", "maskingAreaSqIn",
             "areaConfidence", "coatingBom", "sourceDrawingFile",
           ],
         },

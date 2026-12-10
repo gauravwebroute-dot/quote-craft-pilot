@@ -85,6 +85,7 @@ export type PricingPartBreakdown = {
       holes: number;
       holesDescription: string;
       cost: number;
+      unmeasured?: boolean;
       rateText: string;
       unitCostText: string;
     };
@@ -546,6 +547,9 @@ function PartDetailCard({
                 ) : null}
                 <Field label="Coating Area (SF)" value={sqFtText(coatingSqIn)} />
                 <Field label="Masking Area (SF)" value={sqFtText(maskingSqIn)} />
+                {part.generalShape ? (
+                  <Field label="General Shape" editable={false} value={part.generalShape} />
+                ) : null}
                 {part.dimensions?.shapeType ? (
                   <Field
                     label="Dimensions / Shape"
@@ -556,14 +560,29 @@ function PartDetailCard({
               </div>
             </SubSection>
 
-            {part.sowDimensions || part.areaSource === "none" || part.areaSource === "manual" ? (
-              <SubSection title="Surface Area Review (Scope of Work)" tone="muted">
+            {(() => {
+              const sowMode =
+                !!part.sowDimensions || part.areaSource === "none" || part.areaSource === "manual";
+              return (
+              <SubSection
+                title={sowMode ? "Surface Area Review (Scope of Work)" : "Surface Area Override"}
+                tone="muted"
+              >
                 <p className="mb-3 text-xs text-muted-foreground">
-                  {part.sowDimensions
-                    ? `Size from the scope of work: ${part.sowDimensions.printed ?? `${part.sowDimensions.lengthIn}" x ${part.sowDimensions.widthIn}"`}. `
-                    : "No size was found in the uploaded documents. "}
-                  Area is an estimate until a drawing or flat pattern is available - adjust it here
-                  and pricing updates automatically.
+                  {sowMode ? (
+                    <>
+                      {part.sowDimensions
+                        ? `Size from the scope of work: ${part.sowDimensions.printed ?? `${part.sowDimensions.lengthIn}" x ${part.sowDimensions.widthIn}"`}. `
+                        : "No size was found in the uploaded documents. "}
+                      Area is an estimate until a drawing or flat pattern is available - adjust it
+                      here and pricing updates automatically.
+                    </>
+                  ) : (
+                    <>
+                      Think the total surface area is off? Enter your own value here and pricing
+                      updates automatically. You can restore the QP value at any time.
+                    </>
+                  )}
                 </p>
                 <div className="flex flex-wrap items-end gap-4">
                   {part.sowDimensions ? (
@@ -635,17 +654,51 @@ function PartDetailCard({
                         variant="outline"
                         disabled={!(Number(manualArea) > 0)}
                         onClick={() => {
-                          onPatch?.(manualAreaPatch(Number(manualArea), maskingSqIn));
+                          const keep =
+                            !part.aiArea && part.areaSource !== "manual"
+                              ? {
+                                  aiArea: {
+                                    totalSurfaceAreaSqIn: part.totalSurfaceAreaSqIn,
+                                    coatingAreaSqIn: part.coatingAreaSqIn,
+                                    areaConfidence: part.areaConfidence,
+                                    estimationMethod: part.estimationMethod,
+                                    reasoningSummary: part.reasoningSummary,
+                                    areaSource: part.areaSource ?? null,
+                                  },
+                                }
+                              : {};
+                          onPatch?.({ ...keep, ...manualAreaPatch(Number(manualArea), maskingSqIn) });
                           setManualArea("");
                         }}
                       >
                         Set area
                       </Button>
+                      {part.aiArea ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            const a = part.aiArea!;
+                            onPatch?.({
+                              totalSurfaceAreaSqIn: a.totalSurfaceAreaSqIn,
+                              coatingAreaSqIn: a.coatingAreaSqIn,
+                              areaConfidence: a.areaConfidence,
+                              estimationMethod: a.estimationMethod,
+                              reasoningSummary: a.reasoningSummary,
+                              areaSource: a.areaSource ?? undefined,
+                              aiArea: null,
+                            });
+                          }}
+                        >
+                          Reset to QP value ({sqInText(part.aiArea.totalSurfaceAreaSqIn)})
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
                 </div>
               </SubSection>
-            ) : null}
+              );
+            })()}
 
             {/* Preserved BOM Items SubSection (Per PRD v4: Preserve BOM separately) */}
             {part.bomItems && part.bomItems.length > 0 && (
@@ -751,6 +804,16 @@ function PartDetailCard({
                               ? `+${fmtRate(pricing.rates.maskingPerSi, rateUnit)} of total area (${pricing.rates.maskingOverridden ? "custom rate" : `${Math.round((rateDefaults?.maskingPctOfCoatingRate ?? 0) * 100)}% of coating rate`})`
                               : masking?.rateText,
                           },
+                          ...(masking?.unmeasured
+                            ? [
+                                {
+                                  label: "Review",
+                                  value: "Masked area not measured",
+                                  parenthetical:
+                                    "Masking is required per the drawing, but the masked area could not be measured. Please review.",
+                                },
+                              ]
+                            : []),
                         ]}
                       />
 

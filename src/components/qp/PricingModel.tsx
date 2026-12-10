@@ -53,6 +53,8 @@ export type PartPatch = Partial<
     | "areaSource"
     | "estimationMethod"
     | "reasoningSummary"
+    | "areaConfidence"
+    | "aiArea"
   >
 > & {
   priceSource?: PricingSourceKey | undefined;
