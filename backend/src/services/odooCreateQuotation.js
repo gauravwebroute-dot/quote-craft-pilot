@@ -175,20 +175,9 @@ async function createLiveQuotation({
     formPayload || { customer, parts: toCreate.map((p) => p.original) },
   );
 
-  // Rich notes summarizing every extracted detail (minor to major) for full visibility in Odoo
-  const noteSummary = [
-    `=== QuotePilot Complete RFQ Data [${draftRef}] ===`,
-    `Customer: ${customer.company || customer.email || "Standard Customer"} | BU: ${companyName}`,
-    `Extracted Line Items (${toCreate.length}):`,
-    ...toCreate.map((p, idx) => {
-      const orig = p.original || {};
-      const area = Number(orig.totalSurfaceAreaSqIn || 0);
-      const mask = Number(orig.maskingAreaSqIn || 0);
-      const topcoat = orig.coatingBom?.topcoat || orig.workType || "Coating";
-      const rev = orig.revision || "A00";
-      return `#${idx + 1}: ${orig.partNumber || "Part"} [Rev: ${rev}] - ${orig.partName || "Part"} | Surface Area: ${area} sq.in | Masking: ${mask} sq.in | Work: ${topcoat} | Specs: ${orig.milSpecNotes || orig.specifications || "Standard"}`;
-    }),
-  ].join("\n");
+  // Short reference only. Per-part details (area, spec, masking) live on each order line, and only the
+  // ones that apply are shown.
+  const noteSummary = `QuotePilot ref ${draftRef} | ${customer.company || customer.email || "Standard Customer"} | BU: ${companyName}`;
 
   // Order lines. When the app sends `orderLines` (the same lines as the CSV export) those are used: part
   // lines by name, fee lines (lot fees, part marking) on their Odoo product. Otherwise the legacy per-part
