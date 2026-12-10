@@ -127,6 +127,7 @@ export function calculatePartPrice(part, rateCard, overrides = {}, rateOverrides
     holes: holesCount,
     holesDescription: rc.masking?.defaultHoleDescription || "less than 1\" dia",
     cost: maskingCost,
+    unmeasured: Boolean(maskingUnmeasured),
     rateText: isMaskingNeeded
       ? `+${fmtRate(maskingRate)} of total area (${maskOverride !== null ? "custom rate" : `${(maskPct * 100).toFixed(0)}% of coating rate`})${maskingUnmeasured ? ". Masking is required per the drawing, but the masked area could not be measured. Please review." : ""}`
       : "$0.00 (no masking required)",
@@ -139,7 +140,9 @@ export function calculatePartPrice(part, rateCard, overrides = {}, rateOverrides
   const rawColor = part.coatingBom?.color || part.coatingBom?.topcoat || "";
   // Process name comes from the customer's document (coatingBom.process); the rate card name is only the shop default.
   const docProcess = String(part.coatingBom?.process ?? "").trim();
-  const processLabel = docProcess || String(rc.coating?.processName ?? "Coating").replace(/\s*(coating\s*)?process$/i, "").trim() || "Coating";
+  // Parts outside the shop's named products (plating etc.) must not be labelled with the default Cerakote process.
+  const neutralLabel = !docProcess && rateClass === "other" ? "Other coating" : "";
+  const processLabel = docProcess || neutralLabel || String(rc.coating?.processName ?? "Coating").replace(/\s*(coating\s*)?process$/i, "").trim() || "Coating";
   // Prefix the process unless the colour text already starts with it (e.g. "Cerakote H-146 ...").
   const colorComplexity = rawColor
     ? new RegExp(`^${processLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(rawColor)
@@ -149,7 +152,11 @@ export function calculatePartPrice(part, rateCard, overrides = {}, rateOverrides
   const ovenTime = rc.coating?.defaultOvenTime || "TBD";
 
   const coating = {
-    processName: docProcess ? `${docProcess} Process` : rc.coating?.processName || `${processLabel} Process`,
+    processName: docProcess
+      ? `${docProcess} Process`
+      : neutralLabel
+        ? "Other coating process"
+        : rc.coating?.processName || `${processLabel} Process`,
     totalArea: round2(totalArea),
     timeMinutes: coatTime,
     timeText: `${Math.round(coatTime)} min/unit`, // shown as a whole number; timeMinutes keeps the exact value

@@ -85,6 +85,7 @@ export type PricingPartBreakdown = {
       holes: number;
       holesDescription: string;
       cost: number;
+      unmeasured?: boolean;
       rateText: string;
       unitCostText: string;
     };
@@ -803,6 +804,16 @@ function PartDetailCard({
                               ? `+${fmtRate(pricing.rates.maskingPerSi, rateUnit)} of total area (${pricing.rates.maskingOverridden ? "custom rate" : `${Math.round((rateDefaults?.maskingPctOfCoatingRate ?? 0) * 100)}% of coating rate`})`
                               : masking?.rateText,
                           },
+                          ...(masking?.unmeasured
+                            ? [
+                                {
+                                  label: "Review",
+                                  value: "Masked area not measured",
+                                  parenthetical:
+                                    "Masking is required per the drawing, but the masked area could not be measured. Please review.",
+                                },
+                              ]
+                            : []),
                         ]}
                       />
 
