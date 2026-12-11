@@ -11,7 +11,8 @@ const SLOTS = [
   { id: "~anthropic/claude-opus-latest", match: /^anthropic\/claude-(opus|[\d.]+-opus)/, name: "Claude Opus (latest)", description: "Highest accuracy for complex multi-part drawings", isDefault: false },
   { id: "~google/gemini-pro-latest", match: /^google\/gemini-[\d.]+-pro(?!.*(image|preview-tts))/, name: "Gemini Pro (latest)", description: "Deep reasoning on dense, multi-page drawings", isDefault: false },
   { id: "x-ai/grok", match: /^x-ai\/grok-(?!.*(fast|mini|code))/, name: "Grok (latest vision)", description: "xAI Grok vision model", isDefault: false },
-  { id: "~openai/gpt-latest", match: /^openai\/gpt-[\d.]+(?!.*(mini|nano|codex|image|audio|chat|pro))/, name: "GPT (latest)", description: "Default • Strong general vision & structured output", isDefault: true },
+  { id: "~openai/gpt-latest", match: /^openai\/gpt-[\d.]+(?!.*(mini|nano|codex|image|audio|chat|pro))/, name: "GPT (latest)", description: "Strong general vision & structured output (higher cost)", isDefault: false },
+  { id: "~openai/gpt-mini-latest", match: /^openai\/gpt-[\d.]+-mini(?!.*(codex|image|audio|chat|search|tts))/, name: "GPT Mini (latest)", description: "Default • Low cost, vision + PDF + structured output", isDefault: true },
 ];
 
 const FALLBACK_MODELS = SLOTS.filter((s) => s.id.startsWith("~")).map(({ id, name, description, isDefault }) => ({
@@ -35,7 +36,7 @@ const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 router.get("/models", async (_req, res) => {
   const now = Date.now();
   if (cachedModels && now - cacheTime < CACHE_TTL_MS) {
-    return res.json({ models: cachedModels, defaultModel: "~openai/gpt-latest" });
+    return res.json({ models: cachedModels, defaultModel: "~openai/gpt-mini-latest" });
   }
 
   try {
@@ -78,10 +79,10 @@ router.get("/models", async (_req, res) => {
     cachedModels = finalModels;
     cacheTime = now;
 
-    return res.json({ models: cachedModels, defaultModel: "~openai/gpt-latest" });
+    return res.json({ models: cachedModels, defaultModel: "~openai/gpt-mini-latest" });
   } catch (err) {
     console.warn("[GET /api/models] Failed to fetch from OpenRouter, using fallback models:", err.message);
-    return res.json({ models: FALLBACK_MODELS, defaultModel: "~openai/gpt-latest" });
+    return res.json({ models: FALLBACK_MODELS, defaultModel: "~openai/gpt-mini-latest" });
   }
 });
 

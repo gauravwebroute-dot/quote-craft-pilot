@@ -229,7 +229,7 @@ export async function extractPurchaseOrder(files, modelName) {
   if (!apiKey) {
     throw new Error("Purchase order extraction needs OPENROUTER_API_KEY to be configured.");
   }
-  const model = modelName || process.env.DEFAULT_EXTRACTION_MODEL || "~openai/gpt-latest";
+  const model = modelName || "~openai/gpt-mini-latest";
 
   const content = [{ type: "text", text: "Purchase order / order document(s):" }];
   for (const file of files) {
@@ -266,6 +266,7 @@ export async function extractPurchaseOrder(files, modelName) {
     body: JSON.stringify({
       model,
       temperature: 0,
+      max_tokens: 16000,
       messages: [
         { role: "system", content: PO_PROMPT },
         { role: "user", content },
@@ -326,7 +327,7 @@ export async function classifyDocument(file, modelName) {
   const fallback = { documentType: "ENGINEERING_DRAWING", confidence: "LOW" };
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey || file.mediaType !== "application/pdf") return fallback;
-  const model = modelName || process.env.DEFAULT_EXTRACTION_MODEL || "~openai/gpt-latest";
+  const model = modelName || "~openai/gpt-mini-latest";
   try {
     const response = await fetch(OPENROUTER_API_URL, {
       method: "POST",
@@ -339,6 +340,7 @@ export async function classifyDocument(file, modelName) {
       body: JSON.stringify({
         model,
         temperature: 0,
+        max_tokens: 16000,
         messages: [
           { role: "system", content: CLASSIFY_PROMPT },
           {

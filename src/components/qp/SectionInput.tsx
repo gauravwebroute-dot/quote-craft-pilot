@@ -200,10 +200,16 @@ const DEFAULT_MODELS: ModelOption[] = [
     isDefault: false,
   },
   {
+    id: "~openai/gpt-mini-latest",
+    name: "GPT Mini (latest)",
+    description: "Default • Low cost, vision + PDF + structured output",
+    isDefault: true,
+  },
+  {
     id: "~openai/gpt-latest",
     name: "GPT (latest)",
-    description: "Default • Strong general vision & structured output",
-    isDefault: true,
+    description: "Strong general vision & structured output (higher cost)",
+    isDefault: false,
   },
 ];
 
@@ -272,7 +278,7 @@ export function SectionInput({
   // Optional extra details (e.g. a Cerakote BOM) for drawings / CAD files that don't carry them.
   const [notesText, setNotesText] = useState("");
   const [models, setModels] = useState<ModelOption[]>(DEFAULT_MODELS);
-  const [selectedModel, setSelectedModel] = useState("~openai/gpt-latest");
+  const [selectedModel, setSelectedModel] = useState("~openai/gpt-mini-latest");
   const [selectedBU, setSelectedBU] = useState(businessUnit || "OC Custom Coating");
   const [isExtracting, setIsExtracting] = useState(false);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
