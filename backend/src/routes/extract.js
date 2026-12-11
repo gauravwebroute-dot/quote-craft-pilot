@@ -2,6 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { extractFromFiles } from "../services/extractionProvider.js";
 import { calculateSurfaceArea, estimateSowArea, DEFAULT_BENT_FACTOR } from "../services/areaCalculator.js";
+import { stripRevisionSuffix } from "../services/partNumber.js";
 import { analyzeStep, isStepFile } from "../services/cadStep.js";
 import { extractPurchaseOrder, isSpreadsheetFile, spreadsheetToText, classifyDocument } from "../services/poExtraction.js";
 
@@ -334,7 +335,7 @@ router.post(
         }
 
         // 3. Assembly Detection & Missing Title Block Guardrail
-        let partNumber = part.partNumber?.trim() || null;
+        let partNumber = stripRevisionSuffix(part.partNumber, part.revision);
         let isProvisional = part.isProvisional || false;
         if (part.isAssembly && (!partNumber || /unknown|none/i.test(partNumber))) {
           if (
