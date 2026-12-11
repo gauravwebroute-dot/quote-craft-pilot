@@ -51,3 +51,21 @@ test("flat plate without thickness keeps the old behaviour", () => {
   const r = calculateSurfaceArea({ shapeType: "flat_plate", source: "EXPLICIT_CALLOUT", overallLengthIn: 10, overallWidthIn: 5, holes: [] });
   assert.equal(r.areaSqIn, 100);
 });
+
+test("hole array walls are added on top of the envelope", () => {
+  const plate = { shapeType: "flat_plate", source: "EXPLICIT_CALLOUT", overallLengthIn: 10, overallWidthIn: 5, overallHeightIn: 0.5, holes: [] };
+  const base = calculateSurfaceArea(plate).areaSqIn;
+  const r = calculateSurfaceArea({ ...plate, holeArrays: [{ diameterIn: 0.1, count: 1000, depthIn: 0.5 }] });
+  const expected = base + 1000 * (Math.PI * 0.1 * 0.5 - 2 * Math.PI * 0.05 ** 2);
+  assert.ok(Math.abs(r.areaSqIn - expected) < 0.05, `got ${r.areaSqIn} expected ${expected}`);
+  assert.equal(r.confidence, "LOW-MEDIUM");
+  assert.match(r.method, /hole-pattern walls/);
+});
+
+test("hole array without depth is flagged, not guessed", () => {
+  const plate = { shapeType: "flat_plate", source: "EXPLICIT_CALLOUT", overallLengthIn: 10, overallWidthIn: 5, overallHeightIn: 0.5, holes: [] };
+  const base = calculateSurfaceArea(plate).areaSqIn;
+  const r = calculateSurfaceArea({ ...plate, holeArrays: [{ diameterIn: 0.1, count: 1000, depthIn: null }] });
+  assert.equal(r.areaSqIn, base);
+  assert.match(r.reasoningSummary, /depth is unknown/);
+});
