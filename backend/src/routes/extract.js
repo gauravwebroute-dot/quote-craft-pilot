@@ -289,6 +289,11 @@ router.post(
             }
           : calculateSurfaceArea(part.dimensions, part.totalSurfaceAreaSqIn);
         const resolvedArea = areaResult.areaSqIn;
+        // Diagnostics: what the model actually returned for the area inputs, so a run-to-run area difference
+        // can be traced to a specific dimension (e.g. thickness) from the server log.
+        console.log(
+          `[extract] area inputs part=${part.partNumber ?? "?"} dims=${JSON.stringify(part.dimensions ?? null)} modelArea=${part.totalSurfaceAreaSqIn ?? null} -> ${areaResult.areaSqIn} sq in (${areaResult.method})`,
+        );
         const resolvedConfidence = areaResult.confidence;
         const resolvedMethod = cad || sowEstimate ? areaResult.method : part.estimationMethod || areaResult.method;
         const resolvedReasoning = cad || sowEstimate
