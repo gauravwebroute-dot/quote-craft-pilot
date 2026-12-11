@@ -21,6 +21,9 @@ export type HistoryRecord = {
   saleOrderId: number | null;
   customerName: string | null;
   invoiceNumber?: string | null;
+  /** true for confirmed sales orders; false for synced draft / sent quotations. */
+  confirmed?: boolean;
+  status?: string;
   odooUrl: string | null;
 };
 
@@ -180,7 +183,14 @@ export function PricingModel({
         key: "HISTORY" as const,
         label: "Pricing History",
         available: history.length > 0,
-        note: history.length > 0 ? `${history.length} sales order(s)` : "No history",
+        note:
+          history.length > 0
+            ? `${history.filter((h) => h.confirmed !== false).length} sales order(s)${
+                history.some((h) => h.confirmed === false)
+                  ? `, ${history.filter((h) => h.confirmed === false).length} draft/sent quote(s)`
+                  : ""
+              }`
+            : "No history",
         viewable: false,
       },
       {
@@ -202,6 +212,10 @@ export function PricingModel({
   );
 
   const availableKeys = options.filter((o) => o.available).map((o) => o.key);
+  // Draft / sent quotes can be picked by hand, but never become the automatic price: with no confirmed
+  // sales order, history is skipped by the default priority.
+  const hasConfirmedHistory = history.some((h) => h.confirmed !== false);
+  const defaultKeys = availableKeys.filter((k) => k !== "HISTORY" || hasConfirmedHistory);
   const stored = (part.priceSource === "LAST_QUOTED" ? "HISTORY" : part.priceSource) as
     PricingSourceKey | undefined;
   // Default priority: PO → Odoo price list → pricing history → QP estimate.
@@ -211,10 +225,12 @@ export function PricingModel({
     stored &&
     availableKeys.includes(stored) &&
     (stored !== "QP_ESTIMATE" || part.priceSourceManual === true);
-  const effective: PricingSourceKey = keepStored ? stored! : (availableKeys[0] ?? "QP_ESTIMATE");
+  const effective: PricingSourceKey = keepStored ? stored! : (defaultKeys[0] ?? "QP_ESTIMATE");
 
   const selectedHistory =
-    history.find((h) => h.id === part.priceRef) ?? (history.length ? history[0]! : undefined);
+    history.find((h) => h.id === part.priceRef) ??
+    history.find((h) => h.confirmed !== false) ??
+    (history.length ? history[0]! : undefined);
 
   const unitPrice: number | null =
     effective === "PO"
@@ -577,6 +593,7 @@ export function PricingModel({
                   <th className="px-3 py-2 text-right">Unit Price</th>
                   <th className="px-3 py-2 text-right">Quantity</th>
                   <th className="px-3 py-2">Sales Order</th>
+                  <th className="px-3 py-2">Status</th>
                   <th className="px-3 py-2">Customer</th>
                 </tr>
               </thead>
@@ -632,6 +649,17 @@ export function PricingModel({
                             Invoice {h.invoiceNumber}
                           </span>
                         ) : null}
+                      </td>
+                      <td className="px-3 py-2">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-xs font-medium ${
+                            h.confirmed === false
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-green-100 text-green-800"
+                          }`}
+                        >
+                          {h.confirmed === false ? (h.status ?? "Draft quote") : "Confirmed"}
+                        </span>
                       </td>
                       <td className="px-3 py-2">{h.customerName ?? "—"}</td>
                     </tr>
@@ -698,7 +726,9 @@ export function PricingSourceTabs({
   const history = sources?.history ?? [];
   const tier = tierFor(sources?.priceList, qty);
   const selectedHistory =
-    history.find((h) => h.id === part.priceRef) ?? (history.length ? history[0]! : undefined);
+    history.find((h) => h.id === part.priceRef) ??
+    history.find((h) => h.confirmed !== false) ??
+    (history.length ? history[0]! : undefined);
   const currency = sources?.priceList?.currency ?? null;
 
   const tabs: Array<{
