@@ -44,7 +44,44 @@ function plateOverride(dims) {
   };
 }
 
+/**
+ * Inner walls of repeated hole patterns: per hole pi*d*depth, minus the two face openings 2*pi*r^2.
+ * Added on top of any envelope result. Needs a stated depth; without it the pattern is only flagged.
+ */
+function withHoleArrays(result, dims) {
+  const arrays = (dims?.holeArrays ?? []).filter((a) => Number(a?.diameterIn) > 0 && Number(a?.count) > 0);
+  if (!arrays.length || !result?.computed) return result;
+  let extra = 0;
+  const notes = [];
+  for (const a of arrays) {
+    const d = Number(a.diameterIn);
+    const n = Math.min(Number(a.count), 50000);
+    const depth = Number(a.depthIn);
+    if (depth > 0) {
+      const add = n * (Math.PI * d * depth - 2 * Math.PI * (d / 2) ** 2);
+      extra += add;
+      notes.push(`${n} holes Ø${round2(d)}" × ${round2(depth)}" deep add ${round2(add)} sq in of inner wall`);
+    } else {
+      notes.push(`${n} holes Ø${round2(d)}" were found but their depth is unknown, so their walls are not included`);
+    }
+  }
+  if (extra <= 0) {
+    return { ...result, reasoningSummary: `${result.reasoningSummary} Hole pattern: ${notes.join("; ")}. Please review.` };
+  }
+  return {
+    ...result,
+    areaSqIn: round2(result.areaSqIn + extra),
+    confidence: "LOW-MEDIUM",
+    method: `${result.method} + hole-pattern walls`,
+    reasoningSummary: `${result.reasoningSummary} Hole pattern (counts are an AI estimate): ${notes.join("; ")}. Please review.`,
+  };
+}
+
 export function calculateSurfaceArea(dims, modelFallbackArea = null) {
+  return withHoleArrays(calculateBaseArea(dims, modelFallbackArea), dims);
+}
+
+function calculateBaseArea(dims, modelFallbackArea = null) {
   const plate = plateOverride(dims);
   if (plate) return plate;
   // Tier 3: Dimension-based calculation on explicit flat plate

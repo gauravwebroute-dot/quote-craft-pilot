@@ -131,8 +131,25 @@ export const EXTRACTION_TOOL = {
                     required: ["diameterIn", "count"],
                   },
                 },
+                holeArrays: {
+                  type: "array",
+                  description:
+                    "Repeated hole/slot PATTERNS (perforation, mesh, honeycomb or waveguide arrays) whose inner walls will also be coated or plated. One entry per pattern. Do NOT also list these in `holes`. Estimate count from zone size and pitch when not stated.",
+                  items: {
+                    type: "object",
+                    properties: {
+                      diameterIn: { type: "number", description: "Hole diameter in inches." },
+                      count: { type: "number", description: "Estimated total number of holes in the pattern." },
+                      depthIn: {
+                        type: ["number", "null"],
+                        description: "Depth of each hole in inches (the material thickness it passes through). null if unknown.",
+                      },
+                    },
+                    required: ["diameterIn", "count", "depthIn"],
+                  },
+                },
               },
-              required: ["source", "referenceObjectUsed", "shapeType", "overallLengthIn", "overallWidthIn", "overallHeightIn", "diameterIn", "holes", "isHollow"],
+              required: ["source", "referenceObjectUsed", "shapeType", "overallLengthIn", "overallWidthIn", "overallHeightIn", "diameterIn", "holes", "holeArrays", "isHollow"],
             },
             generalShape: {
               type: ["string", "null"],
