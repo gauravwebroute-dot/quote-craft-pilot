@@ -36,7 +36,6 @@ export function calculatePartPrice(part, rateCard, overrides = {}, rateOverrides
   const missing = [];
   const area = part.coatingAreaSqIn ?? part.totalSurfaceAreaSqIn;
   if (area == null) missing.push("surface area (coatingAreaSqIn or totalSurfaceAreaSqIn)");
-  if (part.quantity == null) missing.push("quantity");
 
   if (missing.length) {
     return {
@@ -54,7 +53,9 @@ export function calculatePartPrice(part, rateCard, overrides = {}, rateOverrides
 
   const totalArea = Number(area) || 0;
   const maskedArea = Number(part.maskingAreaSqIn) || 0;
-  const quantity = Number(part.quantity) || 1;
+  // No quantity on the RFQ: price one piece and say so (quantityAssumed) instead of leaving the part unpriced.
+  const quantityAssumed = !(Number(part.quantity) > 0);
+  const quantity = quantityAssumed ? 1 : Number(part.quantity);
 
   // Calculate hole count from dimensions.holes if available
   let holesCount = 0;
@@ -283,6 +284,7 @@ export function calculatePartPrice(part, rateCard, overrides = {}, rateOverrides
     partNumber: part.partNumber ?? null,
     partName: part.partName ?? null,
     quantity,
+    quantityAssumed,
     totalArea,
     directCost,
     pricePerUnit,
