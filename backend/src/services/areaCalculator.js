@@ -19,7 +19,34 @@
  * @param {number|null} [modelFallbackArea] - area provided by vision model if dimension callouts were absent
  * @returns {{ computed: boolean, areaSqIn: number, confidence: "HIGH"|"MEDIUM-HIGH"|"MEDIUM"|"LOW-MEDIUM"|"LOW", method: string, reasoningSummary: string }}
  */
+/**
+ * A thin rectangular slab (thickness <= 10% of the other two sizes) is a plate, not a tube, ring or enclosure.
+ * Models that only had the drawing text invented hollow ducts and discs for such parts (area varied 1,050 -
+ * 2,198 SI on the same drawing), so a "hollow" or "cylindrical" reading of a plate-like envelope is overridden
+ * and the outer envelope is used instead (flagged for review).
+ */
+function plateOverride(dims) {
+  if (!dims || !hasPositive(dims.overallLengthIn, dims.overallWidthIn, dims.overallHeightIn)) return null;
+  const sizes = [dims.overallLengthIn, dims.overallWidthIn, dims.overallHeightIn].sort((a, b) => a - b);
+  const [t, mid, big] = sizes;
+  if (t > 0.1 * mid) return null;
+  const notRound = Math.abs(dims.overallLengthIn - dims.overallWidthIn) / big > 0.05;
+  const claimedHollow = dims.isHollow === true;
+  const claimedRound = dims.shapeType === "cylindrical" && notRound;
+  if (!claimedHollow && !claimedRound) return null;
+  const outer = 2 * (sizes[0] * sizes[1] + sizes[0] * sizes[2] + sizes[1] * sizes[2]);
+  return {
+    computed: true,
+    areaSqIn: round2(outer),
+    confidence: "MEDIUM",
+    method: "Step 4: Geometry estimation (plate envelope)",
+    reasoningSummary: `Overall size ${round2(big)}" × ${round2(mid)}" × ${round2(t)}" is a thin plate, so it was not treated as ${claimedHollow ? "hollow" : "round"}. Outer envelope area used; holes, pockets and hole walls are not included. Please review.`,
+  };
+}
+
 export function calculateSurfaceArea(dims, modelFallbackArea = null) {
+  const plate = plateOverride(dims);
+  if (plate) return plate;
   // Tier 3: Dimension-based calculation on explicit flat plate
   if (dims?.shapeType === "flat_plate" && hasPositive(dims.overallLengthIn, dims.overallWidthIn)) {
     let area = dims.overallLengthIn * dims.overallWidthIn * 2; // two sides of sheet
