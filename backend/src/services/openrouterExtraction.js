@@ -81,7 +81,7 @@ export async function extractFromFiles(files, emailText, modelName) {
 
   // Primary model is GPT. DEFAULT_EXTRACTION_MODEL (older deployments set it to Gemini) is now only the
   // safety-net model used when the chosen one fails, and the result then carries a visible notice.
-  const primaryModel = "~openai/gpt-latest";
+  const primaryModel = "~openai/gpt-mini-latest";
   const defaultModel = process.env.DEFAULT_EXTRACTION_MODEL || "~google/gemini-flash-latest";
   const model = modelName || primaryModel;
 
