@@ -50,11 +50,22 @@ export function calculateSurfaceArea(dims, modelFallbackArea = null) {
   // Tier 3: Dimension-based calculation on explicit flat plate
   if (dims?.shapeType === "flat_plate" && hasPositive(dims.overallLengthIn, dims.overallWidthIn)) {
     let area = dims.overallLengthIn * dims.overallWidthIn * 2; // two sides of sheet
-    const holeArea = (dims.holes ?? []).reduce(
-      (sum, h) => sum + Math.PI * (h.diameterIn / 2) ** 2 * (h.count || 1) * 2,
-      0,
-    );
-    area = Math.max(0.1, area - holeArea);
+    // With a known thickness the plate also has edge faces and every through hole has an inner wall:
+    //   + 2(L+W)t   + count * (pi*d*t - 2*pi*r^2) per hole group (wall added, the two face openings removed).
+    // Without a thickness only the face openings are removed (previous behaviour).
+    const t = Number(dims.overallHeightIn);
+    const hasThickness =
+      t > 0 && t <= 0.5 * Math.min(dims.overallLengthIn, dims.overallWidthIn);
+    if (hasThickness) area += 2 * (dims.overallLengthIn + dims.overallWidthIn) * t;
+    const holeNet = (dims.holes ?? []).reduce((sum, h) => {
+      const d = Number(h.diameterIn);
+      const n = h.count || 1;
+      if (!(d > 0)) return sum;
+      const faces = Math.PI * (d / 2) ** 2 * 2;
+      const wall = hasThickness ? Math.PI * d * t : 0;
+      return sum + n * (faces - wall);
+    }, 0);
+    area = Math.max(0.1, area - holeNet);
 
     const isExplicit = dims.source === "EXPLICIT_CALLOUT";
     const confidence = isExplicit ? "MEDIUM-HIGH" : "MEDIUM";
@@ -67,7 +78,7 @@ export function calculateSurfaceArea(dims, modelFallbackArea = null) {
       areaSqIn: round2(area),
       confidence,
       method,
-      reasoningSummary: `${method} used for flat plate (${dims.overallLengthIn}" × ${dims.overallWidthIn}"). Higher-priority drawing-stated/CAD area unavailable.`,
+      reasoningSummary: `${method} used for flat plate (${dims.overallLengthIn}" × ${dims.overallWidthIn}"${hasThickness ? ` × ${t}" thick, edges and hole walls included` : ""}). Higher-priority drawing-stated/CAD area unavailable.`,
     };
   }
 

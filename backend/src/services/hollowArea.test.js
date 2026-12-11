@@ -37,3 +37,17 @@ test("a thick hollow box is still counted inside and out", () => {
   const r = calculateSurfaceArea({ ...box, isHollow: true });
   assert.equal(r.areaSqIn, 320);
 });
+
+test("flat plate with thickness adds edges and hole walls", () => {
+  const plate = { shapeType: "flat_plate", source: "EXPLICIT_CALLOUT", overallLengthIn: 10, overallWidthIn: 5, overallHeightIn: 0.5, holes: [] };
+  const base = calculateSurfaceArea(plate).areaSqIn; // 2*50 + 2*15*0.5 = 115
+  assert.equal(base, 115);
+  const withHoles = calculateSurfaceArea({ ...plate, holes: [{ diameterIn: 0.25, count: 10 }] }).areaSqIn;
+  // each hole: +pi*0.25*0.5 - 2*pi*0.125^2 = 0.3927 - 0.0982 = +0.2945
+  assert.ok(Math.abs(withHoles - (115 + 10 * 0.2945)) < 0.05, `got ${withHoles}`);
+});
+
+test("flat plate without thickness keeps the old behaviour", () => {
+  const r = calculateSurfaceArea({ shapeType: "flat_plate", source: "EXPLICIT_CALLOUT", overallLengthIn: 10, overallWidthIn: 5, holes: [] });
+  assert.equal(r.areaSqIn, 100);
+});
