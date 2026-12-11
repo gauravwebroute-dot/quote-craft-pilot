@@ -69,6 +69,8 @@ export type PricingPartBreakdown = {
   priceSource?: string;
   totalLineItem?: number;
   reason?: string;
+  /** Rate class (powder / ceramic / other), also present when the part could not be priced. */
+  rateClass?: string;
   rates?: {
     coatingPerSi: number;
     maskingPerSi: number;
@@ -398,7 +400,7 @@ function PartDetailCard({
               { key: "other", label: "Other Coatings" },
             ] as const
           ).map((c) => {
-            const on = pricing?.rates?.rateClass === c.key;
+            const on = (pricing?.rates?.rateClass ?? pricing?.rateClass) === c.key;
             return (
               <span
                 key={c.key}

@@ -194,10 +194,12 @@ function odooRecordUrl(model, id) {
   return base && id ? `${base}/web#id=${id}&model=${model}&view_type=form` : null;
 }
 
-// Pricing History: every CONFIRMED sales order line for this customer + part, newest first.
+// Pricing History: every sales order AND synced draft/sent quotation line for this customer + part, newest first.
+// Each row says whether it is confirmed. The UI uses only confirmed rows by default; draft/sent rows are
+// listed so the estimator can pick one by hand.
 export function buildPricingHistory(priorQuotes, partner) {
   return (priorQuotes || [])
-    .filter((q) => q.confirmed && q.unitPrice > 0)
+    .filter((q) => q.unitPrice > 0)
     .sort((a, b) => {
       const da = a.orderDate || "";
       const db = b.orderDate || "";
@@ -213,6 +215,8 @@ export function buildPricingHistory(priorQuotes, partner) {
       saleOrderId: q.saleOrderId ?? null,
       customerName: partner?.name ?? null,
       invoiceNumber: q.invoiceNumber || null,
+      confirmed: Boolean(q.confirmed),
+      status: q.status || (q.confirmed ? "Sales Order" : "Quotation"),
       odooUrl: odooRecordUrl("sale.order", q.saleOrderId),
     }));
 }

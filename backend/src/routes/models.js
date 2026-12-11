@@ -11,7 +11,7 @@ const SLOTS = [
   { id: "~anthropic/claude-opus-latest", match: /^anthropic\/claude-(opus|[\d.]+-opus)/, name: "Claude Opus (latest)", description: "Highest accuracy for complex multi-part drawings", isDefault: false },
   { id: "~google/gemini-pro-latest", match: /^google\/gemini-[\d.]+-pro(?!.*(image|preview-tts))/, name: "Gemini Pro (latest)", description: "Deep reasoning on dense, multi-page drawings", isDefault: false },
   { id: "x-ai/grok", match: /^x-ai\/grok-(?!.*(fast|mini|code))/, name: "Grok (latest vision)", description: "xAI Grok vision model", isDefault: false },
-  { id: "~openai/gpt-latest", match: /^openai\/gpt-[\d.]+(?!.*(mini|nano|codex|image|audio|chat))/, name: "GPT (latest)", description: "Default • Strong general vision & structured output", isDefault: true },
+  { id: "~openai/gpt-latest", match: /^openai\/gpt-[\d.]+(?!.*(mini|nano|codex|image|audio|chat|pro))/, name: "GPT (latest)", description: "Default • Strong general vision & structured output", isDefault: true },
 ];
 
 const FALLBACK_MODELS = SLOTS.filter((s) => s.id.startsWith("~")).map(({ id, name, description, isDefault }) => ({

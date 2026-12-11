@@ -41,6 +41,7 @@ export function calculatePartPrice(part, rateCard, overrides = {}, rateOverrides
   if (missing.length) {
     return {
       priced: false,
+      rateClass: lotFeeProduct(part, rateCard?.lotFees ?? {})?.key ?? "other",
       reason: `Cannot price — missing required field(s): ${missing.join(", ")}. ` +
         `This is expected for drawings with no dimension callouts (see extractionNotes) — ` +
         `an estimator needs to supply area manually before this part can be priced.`,
