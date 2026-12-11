@@ -21,7 +21,14 @@ test("last quoted never offers a draft", () => {
 });
 
 test("an unpriced part still reports its rate class", () => {
-  const r = calculatePartPrice({ partNumber: "X", totalSurfaceAreaSqIn: 100, quantity: null }, defaultRateCard);
+  const r = calculatePartPrice({ partNumber: "X", quantity: 2 }, defaultRateCard);
   assert.equal(r.priced, false);
   assert.ok(typeof r.rateClass === "string");
+});
+
+test("missing quantity is priced as one piece and flagged as assumed", () => {
+  const r = calculatePartPrice({ partNumber: "X", totalSurfaceAreaSqIn: 100, quantity: null }, defaultRateCard);
+  assert.equal(r.priced, true);
+  assert.equal(r.quantity, 1);
+  assert.equal(r.quantityAssumed, true);
 });

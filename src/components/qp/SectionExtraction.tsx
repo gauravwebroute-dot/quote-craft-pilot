@@ -1463,7 +1463,7 @@ export function SectionExtraction({
             "Surface area could not be determined: no drawing and no dimensions were found in the uploaded documents."
           : part.reasoningSummary || "",
       pricePerUnit: priced?.priced ? formatMoney(priced.pricePerUnit ?? 0) : "Pending",
-      qty: part.quantity != null ? String(part.quantity) : "1",
+      qty: part.quantity != null ? String(part.quantity) : "1 (assumed)",
       total: priced?.priced ? formatMoney(priced.totalLineItem ?? 0) : "Pending",
     };
   });

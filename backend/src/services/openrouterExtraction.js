@@ -160,6 +160,8 @@ async function executeExtraction(files, emailText, model, apiKey) {
   const payload = {
     model,
     temperature: 0,
+    // Without a cap OpenRouter reserves the model's full output limit and rejects the call (402) when credits are low.
+    max_tokens: 16000,
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: userContent },
