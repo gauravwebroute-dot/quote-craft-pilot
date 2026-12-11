@@ -168,12 +168,13 @@ async function executeExtraction(files, emailText, model, apiKey) {
     ],
     tools,
     tool_choice: { type: "function", function: { name: "record_extraction" } },
-    plugins: [
-      {
-        id: "file-parser",
-        pdf: { engine: "cloudflare-ai" },
-      },
-    ],
+    // No pinned PDF engine: OpenRouter then hands the PDF to the model natively (it sees the drawing pages)
+    // and falls back to OCR for models without file input. The old "cloudflare-ai" engine converted the PDF
+    // to plain text only, so the model never saw the drawing and areas varied from run to run.
+    // OPENROUTER_PDF_ENGINE (native | mistral-ocr | cloudflare-ai) can still force one.
+    ...(process.env.OPENROUTER_PDF_ENGINE
+      ? { plugins: [{ id: "file-parser", pdf: { engine: process.env.OPENROUTER_PDF_ENGINE } }] }
+      : {}),
   };
 
   const response = await fetch(OPENROUTER_API_URL, {
