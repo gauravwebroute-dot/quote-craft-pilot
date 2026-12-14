@@ -69,3 +69,11 @@ test("hole array without depth is flagged, not guessed", () => {
   assert.equal(r.areaSqIn, base);
   assert.match(r.reasoningSummary, /depth is unknown/);
 });
+
+test("masked or plugged hole array walls are not counted", () => {
+  const plate = { shapeType: "flat_plate", source: "EXPLICIT_CALLOUT", overallLengthIn: 10, overallWidthIn: 5, overallHeightIn: 0.5, holes: [] };
+  const base = calculateSurfaceArea(plate).areaSqIn;
+  const r = calculateSurfaceArea({ ...plate, holeArrays: [{ diameterIn: 0.1, count: 1000, depthIn: 0.5, masked: true }] });
+  assert.equal(r.areaSqIn, base);
+  assert.match(r.reasoningSummary, /masked or plugged/);
+});

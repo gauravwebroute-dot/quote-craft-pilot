@@ -31,3 +31,10 @@ test('a measured masked area keeps the normal text without the review note', () 
   assert.ok(r.cost > 0);
   assert.doesNotMatch(r.rateText, /could not be measured/);
 });
+
+test('"do not coat" counts as masking required, but plain negations still do not', () => {
+  assert.equal(maskingRequiredByNote('DO NOT COAT INSIDE BORE'), true);
+  assert.equal(maskingRequiredByNote('Do not coat threads'), true);
+  assert.equal(maskingRequiredByNote('no masking required'), false);
+  assert.equal(maskingRequiredByNote('Coat all surfaces'), false);
+});

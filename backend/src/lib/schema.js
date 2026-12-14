@@ -144,8 +144,12 @@ export const EXTRACTION_TOOL = {
                         type: ["number", "null"],
                         description: "Depth of each hole in inches (the material thickness it passes through). null if unknown.",
                       },
+                      masked: {
+                        type: "boolean",
+                        description: "true ONLY if the drawing says these holes are masked, plugged or must not be coated; otherwise false.",
+                      },
                     },
-                    required: ["diameterIn", "count", "depthIn"],
+                    required: ["diameterIn", "count", "depthIn", "masked"],
                   },
                 },
               },

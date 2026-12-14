@@ -178,8 +178,8 @@ const DEFAULT_MODELS: ModelOption[] = [
   {
     id: "~google/gemini-flash-latest",
     name: "Gemini Flash (latest)",
-    description: "Fast, high-throughput multimodal parsing",
-    isDefault: false,
+    description: "Default • Fast, high-throughput multimodal parsing",
+    isDefault: true,
   },
   {
     id: "~anthropic/claude-sonnet-latest",
@@ -202,8 +202,8 @@ const DEFAULT_MODELS: ModelOption[] = [
   {
     id: "~openai/gpt-mini-latest",
     name: "GPT Mini (latest)",
-    description: "Default • Low cost, vision + PDF + structured output",
-    isDefault: true,
+    description: "Low cost, vision + PDF + structured output",
+    isDefault: false,
   },
   {
     id: "~openai/gpt-latest",
@@ -278,7 +278,7 @@ export function SectionInput({
   // Optional extra details (e.g. a Cerakote BOM) for drawings / CAD files that don't carry them.
   const [notesText, setNotesText] = useState("");
   const [models, setModels] = useState<ModelOption[]>(DEFAULT_MODELS);
-  const [selectedModel, setSelectedModel] = useState("~openai/gpt-mini-latest");
+  const [selectedModel, setSelectedModel] = useState("~google/gemini-flash-latest");
   const [selectedBU, setSelectedBU] = useState(businessUnit || "OC Custom Coating");
   const [isExtracting, setIsExtracting] = useState(false);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
