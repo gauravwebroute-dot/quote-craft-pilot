@@ -21,7 +21,10 @@ const validRate = (v) => {
  */
 export function maskingRequiredByNote(text) {
   const t = String(text ?? "").trim();
-  if (!t || !/mask/i.test(t)) return false;
+  if (!t) return false;
+  // "do not coat" is the client's phrase for a masked area (confirmed Dec 14).
+  if (/\bdo\s+not\s+coat\b/i.test(t)) return true;
+  if (!/mask/i.test(t)) return false;
   if (/\b(no|not|without|don'?t|do not|never)\b[^.;,]{0,20}\bmask/i.test(t)) return false;
   if (/\bmask\w*\b[^.;,]{0,20}\b(not required|none|n\/a)\b/i.test(t)) return false;
   return true;

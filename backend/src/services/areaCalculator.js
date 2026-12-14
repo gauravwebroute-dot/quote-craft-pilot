@@ -54,6 +54,10 @@ function withHoleArrays(result, dims) {
   let extra = 0;
   const notes = [];
   for (const a of arrays) {
+    if (a.masked === true) {
+      notes.push(`${Number(a.count)} holes Ø${round2(Number(a.diameterIn))}" are masked or plugged, so their walls are not coated and not included`);
+      continue;
+    }
     const d = Number(a.diameterIn);
     const n = Math.min(Number(a.count), 50000);
     const depth = Number(a.depthIn);
