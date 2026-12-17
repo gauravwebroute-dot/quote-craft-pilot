@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { readJson } from "@/lib/readJson";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -313,7 +314,7 @@ export function SectionOdoo({
         form.append("filedOn", localDate());
       }
       const res = await fetch(`${apiUrl()}/api/odoo/attachments`, { method: "POST", body: form });
-      const body = await res.json();
+      const body = await readJson(res);
       if (!res.ok) throw new Error(body.message || "Attaching files to Odoo failed.");
       setAttachStatus({
         attached: body.attached ?? [],
@@ -355,7 +356,7 @@ export function SectionOdoo({
           businessUnit,
         }),
       });
-      const payload: CrossCheckResult = await response.json();
+      const payload: CrossCheckResult = await readJson(response);
       if (!response.ok) throw new Error(payload.message || "Odoo cross-check failed.");
       setCrossCheck(payload);
       setConflicts(payload.conflicts || []);
@@ -488,7 +489,7 @@ export function SectionOdoo({
           confirm: true,
         }),
       });
-      const payload = await response.json();
+      const payload = await readJson(response);
       if (!response.ok) throw new Error(payload.message || "Failed to create Odoo quotation.");
 
       // Never invent an order number: if Odoo did not return one, nothing was created.
@@ -550,7 +551,7 @@ export function SectionOdoo({
           confirm: true,
         }),
       });
-      const payload = await response.json();
+      const payload = await readJson(response);
       if (!response.ok) throw new Error(payload.message || "Failed to add part to Odoo.");
       setCreateResults((prev) => ({ ...prev, [part.partNumber!]: payload }));
     } catch (requestError) {
@@ -580,7 +581,7 @@ export function SectionOdoo({
       for (const id of candidates) {
         const response = await fetch(`${apiUrl()}/api/quotes/${encodeURIComponent(id)}`);
         if (!response.ok) continue;
-        const data = await response.json();
+        const data = await readJson(response);
         const quote = data.quote;
         if (!quote) continue;
         const payload = quote.formPayload;
