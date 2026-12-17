@@ -40,7 +40,7 @@ function installFakeOdoo({ existingProducts = {}, existingAttachments = [], reje
         if (rejectPdfOnProduct && v.res_model === 'product.template' && v.name.endsWith('.pdf')) {
           return {
             ok: true,
-            json: async () => ({ error: { data: { message: 'It seems that we are not able to process this pdf inside a quotation.' } } }),
+            text: async () => JSON.stringify({ error: { data: { message: 'It seems that we are not able to process this pdf inside a quotation.' } } }),
           };
         }
         const id = state.nextId++;
@@ -49,7 +49,7 @@ function installFakeOdoo({ existingProducts = {}, existingAttachments = [], reje
         result = id;
       } else throw new Error(`unexpected ${model}.${method}`);
     }
-    return { ok: true, json: async () => ({ result }) };
+    return { ok: true, text: async () => JSON.stringify({ result }) };
   };
   return state;
 }

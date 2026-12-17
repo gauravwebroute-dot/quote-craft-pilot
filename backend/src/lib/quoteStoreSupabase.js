@@ -5,7 +5,14 @@ import { quoteYearStr } from "./quoteYear.js";
 const BU_DEFAULT = "OC Custom Coating";
 
 function must({ data, error }, label) {
-  if (error) throw new Error(`[quoteStore:${label}] ${error.message}`);
+  if (error) {
+    const msg = String(error.message ?? "");
+    // A hosting error page (e.g. Cloudflare 526 when the Supabase project is paused) arrives as raw HTML.
+    const readable = /^\s*<(!doctype|html)/i.test(msg)
+      ? "Supabase returned a web page instead of data. The project may be paused or temporarily unreachable - check the Supabase dashboard."
+      : msg;
+    throw new Error(`[quoteStore:${label}] ${readable}`);
+  }
   return data;
 }
 

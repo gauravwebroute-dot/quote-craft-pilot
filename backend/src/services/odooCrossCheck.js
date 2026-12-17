@@ -887,7 +887,15 @@ async function odooCall(service, method, args) {
     }),
   });
   if (!response.ok) throw new Error(`Odoo request failed with HTTP ${response.status}.`);
-  const payload = await response.json();
+  const text = await response.text();
+  let payload;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    throw new Error(
+      "Odoo returned a web page instead of data. The Odoo instance may be expired, paused or unreachable - check ODOO_URL and the Odoo trial/subscription.",
+    );
+  }
   if (payload.error) throw new Error(payload.error.data?.message || "Odoo request failed.");
   return payload.result;
 }
